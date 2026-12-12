@@ -8,8 +8,8 @@ window.BeiyunUI = (function () {
     return `<button type="button" class="icon-back-btn" ${idAttr} ${action} aria-label="${label}" title="${label}">${BACK_SVG}</button>`;
   }
 
-  // 一级功能页统一页头（基础 / 阅读 / 作文 / 字帖 / 闯关大厅）
-  function pageHeader({ title, subtitle = "", showBack = true, backId = "", rightHtml = "" }) {
+  // 一级功能页统一页头（基础 / 阅读 / 作文 / 闯关大厅；一级平级 Tab 默认不显示返回键）
+  function pageHeader({ title, subtitle = "", showBack = false, backId = "", rightHtml = "" }) {
     const backMarkup = showBack
       ? backButton({ id: backId, action: backId ? "" : "data-go-back=\"1\"", label: "返回上一页" })
       : "";

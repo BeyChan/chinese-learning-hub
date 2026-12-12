@@ -1508,7 +1508,7 @@
       ${UI.pageHeader({
         title: "基础知识库",
         subtitle: `当前严格同步「${escapeHtml(activeChild().name)} · ${escapeHtml(currentGradeTermLabel())}」核心考点。`,
-        showBack: true,
+        showBack: false,
         rightHtml: `
           <div class="segmented-bar" role="tablist">
             <button type="button" class="seg-item ${tab === "pinyin" ? "active" : ""}" data-ftab="pinyin">拼音乐园</button>
@@ -1735,7 +1735,7 @@
       ${UI.pageHeader({
         title: "阅读理解精读",
         subtitle: "先在原文用红笔划出依据，再套答题公式分点作答，稳拿阅卷采分点。",
-        showBack: true,
+        showBack: false,
         rightHtml: `
           <div class="segmented-bar" role="tablist">
             <button type="button" class="seg-item ${tab === "passages" ? "active" : ""}" data-rtab="passages">互动精读真题</button>
@@ -1980,7 +1980,7 @@
       ${UI.pageHeader({
         title: "作文与看图写话",
         subtitle: "拆解高分范文的真实写法，配合好词好句与提纲骨架，告别没话写和流水账。",
-        showBack: true,
+        showBack: false,
         rightHtml: `
           <div class="segmented-bar" role="tablist">
             <button type="button" class="seg-item ${tab === "essays" ? "active" : ""}" data-wtab="essays">朱批范文</button>
@@ -2516,7 +2516,7 @@
       : UI.pageHeader({
           title: `${escapeHtml(child.name)}的趣味闯关`,
           subtitle: "多种趣味挑战模式，边玩边涨段位、收勋章，错题自动沉淀复习。",
-          showBack: true,
+          showBack: false,
           rightHtml: `
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               <button type="button" class="btn-quiet" id="toggleSoundBtn" style="padding:7px 12px;">
