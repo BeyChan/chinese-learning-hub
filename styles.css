@@ -15,8 +15,10 @@
   --pine-soft: #EBF2FF;
   --gold: #E5A024;
   --gold-soft: #FEF8E7;
+  --gold-ink: #5C4010;
   --red-pen: #E04F33;
   --red-soft: #FFF1EE;
+  --red-ink: #8C2111;
 
   --shadow-sm: 0 2px 10px rgba(23, 55, 117, 0.045), 0 1px 2px rgba(17, 24, 39, 0.03);
   --shadow-md: 0 12px 32px rgba(23, 55, 117, 0.09), 0 2px 6px rgba(17, 24, 39, 0.04);
@@ -68,8 +70,10 @@
   --pine-soft: rgba(59, 130, 246, 0.18);
   --gold: #FBBF24;
   --gold-soft: rgba(251, 191, 36, 0.16);
+  --gold-ink: #FDE68A;
   --red-pen: #F87171;
   --red-soft: rgba(248, 113, 113, 0.16);
+  --red-ink: #FECACA;
   --shadow-sm: 0 2px 12px rgba(2, 6, 23, 0.35), 0 1px 2px rgba(2, 6, 23, 0.25);
   --shadow-md: 0 14px 36px rgba(2, 6, 23, 0.55), 0 2px 8px rgba(2, 6, 23, 0.35);
   --shadow-hero: 0 18px 44px rgba(2, 6, 23, 0.6);
@@ -1316,7 +1320,7 @@ body.focus-mode .essay-sheet {
 
 .tile-icon.gold {
   background: var(--gold-soft);
-  color: #9E6E16;
+  color: var(--gold-ink);
 }
 
 .quick-tile strong {
@@ -1349,7 +1353,7 @@ body.focus-mode .essay-sheet {
   background: var(--gold-soft);
   border-left: 3.5px solid var(--gold);
   font-size: 13.5px;
-  color: #5C4010;
+  color: var(--gold-ink);
 }
 
 /* ==================== 2. 基础知识（田字格与水彩诗笺） ==================== */
@@ -1598,8 +1602,8 @@ body.focus-mode .essay-sheet {
 }
 
 .sentence.clue-active {
-  color: #8C2111;
-  background: rgba(196, 69, 44, 0.09);
+  color: var(--red-ink);
+  background: var(--red-soft);
   text-decoration: underline wavy var(--red-pen);
   text-underline-offset: 5px;
   text-decoration-thickness: 1.6px;
@@ -1661,7 +1665,7 @@ body.focus-mode .essay-sheet {
 .redpen-reveal ul {
   margin: 6px 0 0;
   padding-left: 18px;
-  color: #932B17;
+  color: var(--red-ink);
 }
 
 /* ==================== 4. 作文工坊（稿纸与朱批） ==================== */
@@ -1721,7 +1725,7 @@ body.focus-mode .essay-sheet {
 
 .marginalia {
   font-size: 13.5px;
-  color: #9A2F1A;
+  color: var(--red-ink);
   background: var(--red-soft);
   padding: 11px 14px;
   border-radius: 10px;
