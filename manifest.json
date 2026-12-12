@@ -1,11 +1,11 @@
 {
-  "name": "青禾语文 · 小学1–6年级全能学习馆",
-  "short_name": "青禾语文",
+  "name": "北云学堂 · 小学1–6年级语文学习馆",
+  "short_name": "北云学堂",
   "description": "小学1-6年级语文基础知识、必背古诗词、阅读理解提分公式、作文范文拆解与同步习字帖一体化学习工具",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#F5F8F6",
-  "theme_color": "#1F6E5C",
+  "background_color": "#F4F6FA",
+  "theme_color": "#1B438A",
   "icons": [
     {
       "src": "./icon.svg",

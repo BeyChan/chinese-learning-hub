@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#12352C" />
+  <meta name="theme-color" content="#1B438A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="青禾语文" />
-  <title>青禾语文 · 小学 1–6 年级语文学习馆</title>
+  <meta name="apple-mobile-web-app-title" content="北云学堂" />
+  <title>北云学堂 · 小学 1–6 年级语文学习馆</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <!-- 顶部磨砂书眉导航 -->
   <header class="masthead" id="masthead">
     <div class="masthead-inner">
-      <a href="#home" class="brand" id="brandHomeLink" aria-label="青禾语文首页">
-        <span class="brand-seal" aria-hidden="true">禾</span>
-        <span class="brand-wordmark">青禾语文</span>
+      <a href="#home" class="brand" id="brandHomeLink" aria-label="北云学堂首页">
+        <span class="brand-seal" aria-hidden="true">云</span>
+        <span class="brand-wordmark">北云学堂</span>
       </a>
 
       <nav class="primary-nav" id="desktopNav" aria-label="主导航">
@@ -46,10 +46,10 @@
         <!-- 多孩一键切换器 -->
         <div class="child-switcher-wrap">
           <button type="button" class="child-pill" id="childSwitcherBtn" aria-expanded="false" aria-haspopup="true">
-            <span class="child-avatar" id="activeChildAvatar">小</span>
+            <span class="child-avatar" id="activeChildAvatar">学</span>
             <span class="child-pill-text">
-              <strong id="activeChildName">小宝</strong>
-              <small id="activeChildGrade">一年级</small>
+              <strong id="activeChildName">设置档案</strong>
+              <small id="activeChildGrade">全年级</small>
             </span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -81,7 +81,7 @@
     <section class="view view-copybook" id="view-copybook">
       <div class="section-head">
         <div>
-          <h1>青禾同步习字帖</h1>
+          <h1>北云同步习字帖</h1>
           <p class="section-sub">统编一年级语文上册拼音与写字表，支持自定义姓名或错字直接排版 A4 打印。</p>
         </div>
         <a class="btn-primary" href="./copybook/index.html" target="_blank" rel="noopener">
@@ -94,12 +94,36 @@
         </a>
       </div>
       <div class="copybook-stage">
-        <iframe id="copybookFrame" title="青禾同步习字帖" src="./copybook/index.html" loading="lazy"></iframe>
+        <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html" loading="lazy"></iframe>
       </div>
     </section>
 
     <section class="view" id="view-practice"></section>
   </main>
+
+  <!-- 首次打开：创建孩子学习档案引导弹窗 -->
+  <div class="modal-backdrop" id="onboardingModal" hidden>
+    <div class="modal-dialog onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+      <div class="onboarding-head">
+        <span class="brand-seal" aria-hidden="true">云</span>
+        <div>
+          <h2 id="onboardingTitle">欢迎来到北云学堂</h2>
+          <p class="modal-desc" style="margin:2px 0 0;">请填写孩子昵称与年级，系统将匹配专属语文课桌（支持添加多位孩子）</p>
+        </div>
+      </div>
+
+      <form id="onboardingForm">
+        <div class="onboarding-rows" id="onboardingRows"></div>
+        <button type="button" class="btn-quiet" id="addOnboardingRowBtn" style="width:100%;margin-bottom:16px;">
+          + 再添加一位孩子（二胎/多孩）
+        </button>
+        <div class="onboarding-actions">
+          <button type="button" class="btn-quiet" id="skipOnboardingBtn">先逛逛（全年级预览）</button>
+          <button type="submit" class="btn-primary">开启专属学习课桌</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- 多孩档案管理弹窗 -->
   <div class="modal-backdrop" id="childModal" hidden>
@@ -129,8 +153,12 @@
           </select>
           <select id="newChildColor" aria-label="头像颜色">
             <option value="#1B5E4E">松绿</option>
-            <option value="#C4452C">朱砂</option>
-            <option value="#C4831D">琥珀</option>
+            <option value="#D96B8C">樱花粉</option>
+            <option value="#E37C63">蜜桃珊瑚</option>
+            <option value="#8B6BB1">丁香紫</option>
+            <option value="#B84A78">梅子玫红</option>
+            <option value="#C4452C">朱砂红</option>
+            <option value="#C4831D">琥珀金</option>
             <option value="#2E5C8A">黛蓝</option>
           </select>
           <button type="submit" class="btn-primary">添加档案</button>
@@ -179,6 +207,6 @@
   <script src="./data/writing_more.js?v=8"></script>
   <script src="./data/writing_bank.js?v=8"></script>
   <script src="./data/quizzes.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

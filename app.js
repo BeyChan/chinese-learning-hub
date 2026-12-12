@@ -1,41 +1,40 @@
 // 青禾语文 · 多孩独立档案 + 语音朗读 + 今日一题主引擎
 (function () {
   const DATA = window.CHINESE_DATA;
-  const STORAGE_KEY = "qinghe_chinese_multichild_v3";
+  const STORAGE_KEY = "qinghe_chinese_multichild_v4";
   const CIRCLE_NUMS = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
   const GRADE_NAMES = ["全部年级", "一年级", "二年级", "三年级", "四年级", "五年级", "六年级"];
-
-  const defaultProfiles = [
-    {
-      id: "child_1",
-      name: "大宝",
-      grade: 4,
-      color: "#1B5E4E",
-      mistakes: [],
-      streak: 0,
-      lastCheckinDate: "",
-      checkedTasks: {}
-    },
-    {
-      id: "child_2",
-      name: "小宝",
-      grade: 1,
-      color: "#C4452C",
-      mistakes: [],
-      streak: 0,
-      lastCheckinDate: "",
-      checkedTasks: {}
-    }
+  const AVATAR_COLORS = [
+    { hex: "#1B5E4E", name: "松绿" },
+    { hex: "#D96B8C", name: "樱花粉" },
+    { hex: "#E37C63", name: "蜜桃珊瑚" },
+    { hex: "#8B6BB1", name: "丁香紫" },
+    { hex: "#B84A78", name: "梅子玫红" },
+    { hex: "#C4452C", name: "朱砂红" },
+    { hex: "#C4831D", name: "琥珀金" },
+    { hex: "#2E5C8A", name: "黛蓝" }
   ];
+
+  const guestProfile = {
+    id: "__guest__",
+    name: "小朋友",
+    grade: 0,
+    color: "#1B5E4E",
+    mistakes: [],
+    streak: 0,
+    lastCheckinDate: "",
+    checkedTasks: {}
+  };
 
   const defaultState = {
     view: "home",
-    activeChildId: "child_1",
-    profiles: defaultProfiles,
+    activeChildId: "",
+    profiles: [],
+    onboardingSkipped: false,
     foundationTab: "words",
     readingTab: "passages",
-    activePassageId: "rp2",
-    activeEssayId: "e2",
+    activePassageId: "rp1",
+    activeEssayId: "e1",
     writingTab: "essays",
     practiceTab: "quiz",
     maskMode: false,
@@ -63,10 +62,8 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
       const merged = { ...defaultState, ...saved };
-      if (!Array.isArray(merged.profiles) || merged.profiles.length === 0) {
-        merged.profiles = JSON.parse(JSON.stringify(defaultProfiles));
-      }
-      if (!merged.profiles.some((p) => p.id === merged.activeChildId)) {
+      if (!Array.isArray(merged.profiles)) merged.profiles = [];
+      if (merged.profiles.length > 0 && !merged.profiles.some((p) => p.id === merged.activeChildId)) {
         merged.activeChildId = merged.profiles[0].id;
       }
       return merged;
@@ -80,6 +77,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         activeChildId: state.activeChildId,
         profiles: state.profiles,
+        onboardingSkipped: state.onboardingSkipped,
         showPinyin: state.showPinyin,
         showPassagePinyin: state.showPassagePinyin,
         showZhipi: state.showZhipi,
@@ -89,6 +87,7 @@
   }
 
   function activeChild() {
+    if (state.profiles.length === 0) return guestProfile;
     return state.profiles.find((p) => p.id === state.activeChildId) || state.profiles[0];
   }
 
@@ -166,12 +165,13 @@
 
   /* ==================== 多孩切换与头部同步 ==================== */
   function updateHeader() {
+    const hasProfiles = state.profiles.length > 0;
     const child = activeChild();
     const avatar = document.getElementById("activeChildAvatar");
-    avatar.textContent = (child.name || "孩").slice(0, 1);
-    avatar.style.background = child.color || "#1B5E4E";
-    document.getElementById("activeChildName").textContent = child.name;
-    document.getElementById("activeChildGrade").textContent = GRADE_NAMES[child.grade] || "全部年级";
+    avatar.textContent = hasProfiles ? (child.name || "孩").slice(0, 1) : "+";
+    avatar.style.background = hasProfiles ? (child.color || "#1B5E4E") : "#12352C";
+    document.getElementById("activeChildName").textContent = hasProfiles ? child.name : "设置孩子档案";
+    document.getElementById("activeChildGrade").textContent = hasProfiles ? (GRADE_NAMES[child.grade] || "全部年级") : "点击添加";
 
     const badge = document.getElementById("mistakeBadge");
     if (child.mistakes.length > 0) {
@@ -186,6 +186,11 @@
 
   function renderChildPopover() {
     const list = document.getElementById("childPopoverList");
+    if (state.profiles.length === 0) {
+      list.innerHTML = `<div style="padding:10px 12px;font-size:13px;color:var(--ink-3);">还没有创建孩子档案，点击下方按钮添加。</div>`;
+      return;
+    }
+    const cur = activeChild();
     list.innerHTML = state.profiles.map((p) => {
       const isActive = p.id === state.activeChildId;
       return `
@@ -198,7 +203,14 @@
           ${isActive ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#12352C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ""}
         </button>
       `;
-    }).join("");
+    }).join("") + `
+      <div class="popover-quick-grade">
+        <span>切换${escapeHtml(cur.name)}年级</span>
+        <select id="popoverQuickGrade" aria-label="快捷切换当前孩子年级">
+          ${GRADE_NAMES.map((gn, idx) => `<option value="${idx}" ${idx === cur.grade ? "selected" : ""}>${gn}</option>`).join("")}
+        </select>
+      </div>
+    `;
 
     list.querySelectorAll("[data-switch-child]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -206,6 +218,16 @@
         document.getElementById("childPopover").hidden = true;
       });
     });
+
+    const quickGradeSel = document.getElementById("popoverQuickGrade");
+    if (quickGradeSel) {
+      quickGradeSel.addEventListener("click", (e) => e.stopPropagation());
+      quickGradeSel.addEventListener("change", () => {
+        cur.grade = Number(quickGradeSel.value);
+        saveState();
+        switchChild(cur.id);
+      });
+    }
   }
 
   function renderRubyText(text, pinyinStr) {
@@ -245,19 +267,38 @@
 
   function renderChildModal() {
     const list = document.getElementById("modalProfileList");
-    list.innerHTML = state.profiles.map((p) => `
-      <div class="profile-item ${p.id === state.activeChildId ? "active" : ""}">
-        <span class="child-avatar" style="background:${p.color || "#1B5E4E"}">${escapeHtml(p.name.slice(0, 1))}</span>
-        <div class="profile-fields">
-          <input type="text" class="profile-name-input" value="${escapeHtml(p.name)}" data-edit-name="${p.id}" maxlength="8" aria-label="孩子昵称" />
-          <select class="profile-grade-select" data-edit-grade="${p.id}" aria-label="孩子年级">
-            ${GRADE_NAMES.map((gn, idx) => `<option value="${idx}" ${idx === p.grade ? "selected" : ""}>${gn}</option>`).join("")}
-          </select>
-          <span class="meta-line">打卡 ${p.streak || 0} 天 · 错题 ${p.mistakes.length}</span>
+    if (state.profiles.length === 0) {
+      list.innerHTML = `<div style="padding:14px;text-align:center;color:var(--ink-3);font-size:14px;">还没有孩子档案，请在下方添加第一位孩子。</div>`;
+      return;
+    }
+    list.innerHTML = state.profiles.map((p) => {
+      const isCurrent = p.id === state.activeChildId;
+      return `
+        <div class="profile-item ${isCurrent ? "active" : ""}">
+          <div class="profile-top-row">
+            <span class="child-avatar" style="background:${p.color || "#1B5E4E"}">${escapeHtml(p.name.slice(0, 1))}</span>
+            <div class="profile-fields">
+              <input type="text" class="profile-name-input" value="${escapeHtml(p.name)}" data-edit-name="${p.id}" maxlength="8" aria-label="修改孩子昵称" />
+              <select class="profile-grade-select" data-edit-grade="${p.id}" aria-label="切换孩子年级">
+                ${GRADE_NAMES.map((gn, idx) => `<option value="${idx}" ${idx === p.grade ? "selected" : ""}>${gn}</option>`).join("")}
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${isCurrent ? `<span class="meta-line" style="color:var(--pine);font-weight:600;">当前学习中</span>` : `<button type="button" class="btn-quiet" style="padding:5px 10px;font-size:12.5px;" data-use-child="${p.id}">切换</button>`}
+              <button type="button" class="btn-quiet" style="padding:5px 9px;font-size:12.5px;color:var(--red-pen);" data-del-child="${p.id}">删除</button>
+            </div>
+          </div>
+          <div class="profile-bottom-row">
+            <div class="color-dots" role="group" aria-label="选择头像颜色">
+              ${AVATAR_COLORS.map((c) => `
+                <button type="button" class="color-dot ${p.color === c.hex ? "selected" : ""}" style="background:${c.hex}" title="${c.name}" data-edit-color="${p.id}" data-color-val="${c.hex}"></button>
+              `).join("")}
+            </div>
+            <span class="meta-line">打卡 ${p.streak || 0} 天 · 错题 ${p.mistakes.length} 道</span>
+          </div>
         </div>
-        ${state.profiles.length > 1 ? `<button type="button" class="btn-quiet" style="padding:5px 9px;color:var(--red-pen);" data-del-child="${p.id}">删除</button>` : ""}
-      </div>
-    `).join("");
+      `;
+    }).join("");
 
     list.querySelectorAll("[data-edit-name]").forEach((inp) => {
       inp.addEventListener("change", () => {
@@ -266,7 +307,9 @@
           target.name = inp.value.trim();
           saveState();
           updateHeader();
+          renderChildModal();
           renderCurrentView();
+          showToast(`已更新昵称为「${target.name}」`);
         }
       });
     });
@@ -281,18 +324,39 @@
             switchChild(target.id);
           } else {
             updateHeader();
+            showToast(`已将「${target.name}」切换为${GRADE_NAMES[target.grade]}`);
           }
+          renderChildModal();
         }
+      });
+    });
+
+    list.querySelectorAll("[data-edit-color]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = state.profiles.find((p) => p.id === btn.dataset.editColor);
+        if (target) {
+          target.color = btn.dataset.colorVal;
+          saveState();
+          updateHeader();
+          renderChildModal();
+          showToast(`已更换「${target.name}」的头像色`);
+        }
+      });
+    });
+
+    list.querySelectorAll("[data-use-child]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchChild(btn.dataset.useChild);
+        renderChildModal();
       });
     });
 
     list.querySelectorAll("[data-del-child]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (state.profiles.length <= 1) return;
         const delId = btn.dataset.delChild;
         state.profiles = state.profiles.filter((p) => p.id !== delId);
         if (state.activeChildId === delId) {
-          state.activeChildId = state.profiles[0].id;
+          state.activeChildId = state.profiles[0] ? state.profiles[0].id : "";
         }
         saveState();
         updateHeader();
@@ -531,7 +595,7 @@
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"></rect><line x1="12" y1="3" x2="12" y2="21"></line><line x1="3" y1="12" x2="21" y2="12"></line></svg>
                 </div>
                 <div>
-                  <strong>青禾同步习字帖</strong>
+                  <strong>北云同步习字帖</strong>
                   <span>一年级写字表与自定义 A4 描红打印</span>
                 </div>
               </button>
@@ -1535,7 +1599,7 @@
       });
 
       if ("字帖田字格描红拼音写字表".includes(k) || k.includes("字帖") || k.includes("写字")) {
-        results.push({ title: "青禾同步习字帖", meta: "统编一年级上册拼音与写字表 A4 描红打印", action: () => setView("copybook") });
+        results.push({ title: "北云同步习字帖", meta: "统编一年级上册拼音与写字表 A4 描红打印", action: () => setView("copybook") });
       }
 
       return results.slice(0, 8);
@@ -1573,16 +1637,95 @@
   }
 
   /* ==================== 多孩弹窗与初始化 ==================== */
+  function renderOnboardingRows(initialCount) {
+    const container = document.getElementById("onboardingRows");
+    function addRow(idx) {
+      const row = document.createElement("div");
+      row.className = "onboarding-row";
+      const colorVal = AVATAR_COLORS[idx % AVATAR_COLORS.length].hex;
+      row.innerHTML = `
+        <input type="text" class="ob-name" placeholder="孩子昵称（如：朵朵）" maxlength="8" required />
+        <select class="ob-grade" aria-label="选择年级">
+          <option value="1" ${idx === 1 ? "selected" : ""}>一年级</option>
+          <option value="2">二年级</option>
+          <option value="3">三年级</option>
+          <option value="4" ${idx === 0 ? "selected" : ""}>四年级</option>
+          <option value="5">五年级</option>
+          <option value="6">六年级</option>
+          <option value="0">全部年级</option>
+        </select>
+        <select class="ob-color" aria-label="头像颜色">
+          ${AVATAR_COLORS.map((c) => `<option value="${c.hex}" ${colorVal === c.hex ? "selected" : ""}>${c.name}</option>`).join("")}
+        </select>
+        <button type="button" class="btn-quiet ob-del" style="padding:6px 9px;color:var(--red-pen);" title="移除">删</button>
+      `;
+      row.querySelector(".ob-del").addEventListener("click", () => {
+        if (container.children.length > 1) row.remove();
+      });
+      container.appendChild(row);
+    }
+    container.innerHTML = "";
+    for (let i = 0; i < (initialCount || 1); i++) addRow(i);
+    return addRow;
+  }
+
+  function openOnboardingModal() {
+    const modal = document.getElementById("onboardingModal");
+    const addRowFn = renderOnboardingRows(1);
+    const addBtn = document.getElementById("addOnboardingRowBtn");
+    addBtn.onclick = () => addRowFn(document.getElementById("onboardingRows").children.length);
+    modal.hidden = false;
+  }
+
   function setupChildControls() {
     const switcherBtn = document.getElementById("childSwitcherBtn");
     const popover = document.getElementById("childPopover");
     const modal = document.getElementById("childModal");
+    const obModal = document.getElementById("onboardingModal");
 
     switcherBtn.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (state.profiles.length === 0) {
+        openOnboardingModal();
+        return;
+      }
       const willOpen = popover.hidden;
       popover.hidden = !willOpen;
       switcherBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+
+    document.getElementById("skipOnboardingBtn").addEventListener("click", () => {
+      state.onboardingSkipped = true;
+      saveState();
+      obModal.hidden = true;
+      updateHeader();
+      renderCurrentView();
+      showToast("已进入全年级预览，随时可点右上角添加孩子档案");
+    });
+
+    document.getElementById("onboardingForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const rows = Array.from(document.querySelectorAll("#onboardingRows .onboarding-row"));
+      const created = [];
+      rows.forEach((row, idx) => {
+        const name = row.querySelector(".ob-name").value.trim();
+        if (!name) return;
+        created.push({
+          id: `child_${Date.now()}_${idx}`,
+          name,
+          grade: Number(row.querySelector(".ob-grade").value),
+          color: row.querySelector(".ob-color").value,
+          mistakes: [],
+          streak: 0,
+          lastCheckinDate: "",
+          checkedTasks: {}
+        });
+      });
+      if (created.length === 0) return;
+      state.profiles = created;
+      state.onboardingSkipped = false;
+      obModal.hidden = true;
+      switchChild(created[0].id);
     });
 
     document.addEventListener("click", (e) => {
@@ -1640,6 +1783,10 @@
     document.getElementById("brandHomeLink").addEventListener("click", (e) => {
       e.preventDefault();
       setView("home");
+
+    if (state.profiles.length === 0 && !state.onboardingSkipped) {
+      openOnboardingModal();
+    }
     });
 
     setupSearch();
@@ -1652,6 +1799,10 @@
     if (g >= 1 && g <= 2) state.foundationTab = "pinyin";
 
     setView("home");
+
+    if (state.profiles.length === 0 && !state.onboardingSkipped) {
+      openOnboardingModal();
+    }
 
     if ("serviceWorker" in navigator) {
       if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {

@@ -1,26 +1,26 @@
-/* 青禾语文 · 新中式精装书院与文创 App 视觉系统 */
+/* 青禾语文 · 现代苹果教育「蔚蓝晴空」视觉系统 */
 :root {
-  --canvas: #F3F5F2;
+  --canvas: #F4F6FA;
   --surface: #FFFFFF;
-  --surface-warm: #FAF9F5;
-  --tint: #ECEFEB;
-  --ink: #141E1B;
-  --ink-2: #43504B;
-  --ink-3: #6C7873;
-  --rule: #E2E6E1;
-  --rule-strong: #CBD3CD;
+  --surface-warm: #F8FAFD;
+  --tint: #ECEFF5;
+  --ink: #111827;
+  --ink-2: #475467;
+  --ink-3: #667085;
+  --rule: #E4E8F0;
+  --rule-strong: #CDD5E1;
 
-  --pine: #12352C;
-  --pine-mid: #1B5446;
-  --pine-soft: #E7F2EE;
-  --gold: #D9A441;
-  --gold-soft: #FBF4E4;
-  --red-pen: #C4452C;
-  --red-soft: #FDF0EC;
+  --pine: #1B438A;
+  --pine-mid: #2563EB;
+  --pine-soft: #EBF2FF;
+  --gold: #E5A024;
+  --gold-soft: #FEF8E7;
+  --red-pen: #E04F33;
+  --red-soft: #FFF1EE;
 
-  --shadow-sm: 0 2px 8px rgba(18, 53, 44, 0.045), 0 1px 2px rgba(18, 53, 44, 0.03);
-  --shadow-md: 0 10px 30px rgba(18, 53, 44, 0.08), 0 2px 6px rgba(18, 53, 44, 0.04);
-  --shadow-hero: 0 18px 42px rgba(18, 53, 44, 0.18);
+  --shadow-sm: 0 2px 10px rgba(23, 55, 117, 0.045), 0 1px 2px rgba(17, 24, 39, 0.03);
+  --shadow-md: 0 12px 32px rgba(23, 55, 117, 0.09), 0 2px 6px rgba(17, 24, 39, 0.04);
+  --shadow-hero: 0 18px 44px rgba(22, 55, 117, 0.22);
 
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: "Songti SC", "STSong", "Kaiti SC", "STKaiti", "Noto Serif SC", Georgia, serif;
@@ -51,6 +51,23 @@ button, input, textarea, select {
 
 button {
   cursor: pointer;
+}
+
+/* 全站统一精致下拉框箭头间距（避免 macOS 原生箭头紧贴右边框） */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2343504B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  padding-right: 32px !important;
+  cursor: pointer;
+}
+
+select:focus {
+  outline: none;
+  border-color: var(--pine-mid);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 /* ==================== 顶部磨砂书眉 ==================== */
@@ -87,15 +104,15 @@ button {
 .brand-seal {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #D04F35, #AE351E);
+  border-radius: 10px;
+  background: linear-gradient(145deg, #2B6BF3, #1B438A);
   color: #fff;
   font-family: var(--font-serif);
   font-size: 19px;
   font-weight: 700;
   display: grid;
   place-items: center;
-  box-shadow: 0 3px 10px rgba(196, 69, 44, 0.28);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
 }
 
 .brand-wordmark {
@@ -557,11 +574,11 @@ h3 {
   overflow: hidden;
   background-color: var(--pine);
   background-image:
-    linear-gradient(96deg, #102F27 0%, rgba(16, 47, 39, 0.94) 44%, rgba(16, 47, 39, 0.42) 76%, rgba(16, 47, 39, 0.25) 100%),
-    url("./assets/hero-banner.jpg");
+    linear-gradient(96deg, #163775 0%, rgba(27, 67, 138, 0.92) 44%, rgba(37, 99, 235, 0.36) 76%, rgba(37, 99, 235, 0.16) 100%),
+    url("./assets/hero-banner.jpg?v=2");
   background-size: cover;
   background-position: right center;
-  color: #FAF9F5;
+  color: #FFFFFF;
   padding: 36px 38px;
   margin-bottom: 26px;
   box-shadow: var(--shadow-hero);
@@ -661,9 +678,9 @@ h3 {
 .hero-verse-box {
   position: relative;
   z-index: 2;
-  background: rgba(16, 47, 39, 0.56);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(250, 249, 245, 0.16);
+  background: rgba(22, 55, 117, 0.48);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 14px;
   padding: 16px 20px;
   max-width: 360px;
@@ -1005,8 +1022,8 @@ h3 {
   overflow: hidden;
   background-color: var(--surface-warm);
   background-image:
-    linear-gradient(90deg, rgba(250, 249, 245, 0.94) 0%, rgba(250, 249, 245, 0.72) 55%, rgba(250, 249, 245, 0.15) 100%),
-    url("./assets/poem-banner.jpg");
+    linear-gradient(90deg, rgba(248, 250, 253, 0.95) 0%, rgba(248, 250, 253, 0.72) 55%, rgba(248, 250, 253, 0.15) 100%),
+    url("./assets/poem-banner.jpg?v=2");
   background-size: cover;
   background-position: center right;
   border: 1px solid var(--rule);
@@ -1276,8 +1293,8 @@ h3 {
     to bottom,
     transparent 0,
     transparent calc(2em - 1px),
-    rgba(27, 84, 70, 0.11) calc(2em - 1px),
-    rgba(27, 84, 70, 0.11) 2em
+    rgba(37, 99, 235, 0.11) calc(2em - 1px),
+    rgba(37, 99, 235, 0.11) 2em
   );
 }
 
@@ -1542,17 +1559,24 @@ h3 {
 
 .profile-item {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
   border: 1px solid var(--rule);
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--surface-warm);
 }
 
 .profile-item.active {
   border-color: var(--pine-mid);
   background: var(--pine-soft);
+}
+
+.profile-top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .profile-fields {
@@ -1564,21 +1588,78 @@ h3 {
 }
 
 .profile-name-input {
-  width: 100px;
-  padding: 5px 9px;
+  width: 108px;
+  padding: 6px 10px;
   border: 1px solid var(--rule-strong);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
   font-size: 14px;
   font-weight: 600;
 }
 
 .profile-grade-select {
-  padding: 5px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.profile-bottom-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule);
+}
+
+.color-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.color-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  transition: transform 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.color-dot:hover {
+  transform: scale(1.12);
+}
+
+.color-dot.selected {
+  border-color: var(--ink);
+  transform: scale(1.15);
+}
+
+.popover-quick-grade {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.popover-quick-grade select {
+  padding: 4px 8px;
   border: 1px solid var(--rule-strong);
   border-radius: 7px;
   background: var(--surface);
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .add-child-form {
@@ -1749,6 +1830,58 @@ ruby rt {
   border-color: var(--pine-mid);
 }
 
+.onboarding-dialog {
+  max-width: 540px;
+}
+
+.onboarding-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.onboarding-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+}
+
+.onboarding-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.onboarding-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.85fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-warm);
+  border: 1px solid var(--rule);
+}
+
+.onboarding-row input,
+.onboarding-row select {
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.onboarding-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 /* ==================== 响应式适配 ==================== */
 @media (max-width: 960px) {
   .bento-grid,
@@ -1811,7 +1944,8 @@ ruby rt {
 
   .mini-quiz-opts,
   .quick-tiles,
-  .add-child-grid {
+  .add-child-grid,
+  .onboarding-row {
     grid-template-columns: 1fr;
   }
 
