@@ -10,7 +10,7 @@
   <title>北云学堂 · 小学 1–6 年级语文学习馆</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=23" />
 </head>
 <body>
   <!-- 顶部磨砂书眉导航 -->
@@ -34,12 +34,30 @@
       </nav>
 
       <div class="masthead-controls">
-        <div class="search-wrap">
+        <button type="button" class="theme-toggle-btn" id="themeToggleBtn" aria-label="切换护眼主题" title="切换护眼主题（蔚蓝晴空 / 暖纸护眼 / 静夜护眼）">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path><path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path><path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="mobile-search-trigger" id="mobileSearchBtn" aria-label="打开搜索" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </button>
+
+        <div class="search-wrap" id="searchWrap">
           <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
             <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
           </svg>
-          <input type="search" id="globalSearch" placeholder="搜字词、古诗、公式" autocomplete="off" />
+          <input type="search" id="globalSearch" placeholder="搜字词、古诗、公式" aria-label="搜字词、古诗、公式" autocomplete="off" />
+          <button type="button" class="search-close-btn" id="mobileSearchCloseBtn" aria-label="收起搜索">取消</button>
           <div class="search-dropdown" id="searchDropdown" hidden></div>
         </div>
 
@@ -81,7 +99,12 @@
     <section class="view view-copybook" id="view-copybook">
       <div class="section-head">
         <div>
-          <h1>北云同步习字帖</h1>
+          <div class="title-with-back">
+            <button type="button" class="icon-back-btn" id="copybookBackBtn" aria-label="返回上一页">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <h1>北云同步习字帖</h1>
+          </div>
           <p class="section-sub">统编一年级语文上册拼音与写字表，支持自定义姓名或错字直接排版 A4 打印。</p>
         </div>
         <a class="btn-primary" href="./copybook/index.html" target="_blank" rel="noopener">
@@ -94,7 +117,7 @@
         </a>
       </div>
       <div class="copybook-stage">
-        <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html" loading="lazy"></iframe>
+        <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?v=3" loading="lazy"></iframe>
       </div>
     </section>
 
@@ -190,16 +213,22 @@
       <span>字帖</span>
     </button>
     <button type="button" class="dock-btn" data-view="practice">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="3" x2="12" y2="5"></line></svg>
+      <span class="dock-icon-wrap">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="3" x2="12" y2="5"></line></svg>
+        <span class="dock-badge" id="mobileMistakeBadge" hidden>0</span>
+      </span>
       <span>闯关</span>
     </button>
   </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./data/curriculum.js?v=8"></script>
-  <script src="./data/pinyin.js?v=8"></script>
-  <script src="./data/poems.js?v=8"></script>
+  <script src="./data/curriculum.js?v=9"></script>
+  <script src="./data/foundations_more.js?v=9"></script>
+  <script src="./data/pinyin.js?v=9"></script>
+  <script src="./data/poems.js?v=9"></script>
+  <script src="./data/poems_lower.js?v=9"></script>
+  <script src="./data/poems_upper.js?v=9"></script>
   <script src="./data/reading.js?v=8"></script>
   <script src="./data/reading_more.js?v=8"></script>
   <script src="./data/reading_bank.js?v=8"></script>
@@ -207,6 +236,7 @@
   <script src="./data/writing_more.js?v=8"></script>
   <script src="./data/writing_bank.js?v=8"></script>
   <script src="./data/quizzes.js?v=8"></script>
-  <script src="./app.js?v=11"></script>
+  <script src="./components/ui.js?v=1"></script>
+  <script src="./app.js?v=21"></script>
 </body>
 </html>

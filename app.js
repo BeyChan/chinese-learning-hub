@@ -1,6 +1,7 @@
 // 青禾语文 · 多孩独立档案 + 语音朗读 + 今日一题主引擎
 (function () {
   const DATA = window.CHINESE_DATA;
+  const UI = window.BeiyunUI;
   const STORAGE_KEY = "qinghe_chinese_multichild_v4";
   const CIRCLE_NUMS = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
   const GRADE_NAMES = ["全部年级", "一年级", "二年级", "三年级", "四年级", "五年级", "六年级"];
@@ -15,15 +16,36 @@
     { hex: "#2E5C8A", name: "黛蓝" }
   ];
 
+  const RANKS = [
+    { min: 0, title: "Lv.1 识字萌芽" },
+    { min: 50, title: "Lv.2 诵诗书童" },
+    { min: 150, title: "Lv.3 妙笔秀才" },
+    { min: 300, title: "Lv.4 博学举人" },
+    { min: 500, title: "Lv.5 锦绣状元" }
+  ];
+
+  const BADGE_DEFS = [
+    { id: "first_clear", name: "初露锋芒", desc: "首次完成一局闯关" },
+    { id: "combo_5", name: "连击神童", desc: "单局达成 5 连击" },
+    { id: "blitz_50", name: "闪电快手", desc: "60秒闪电战达 50 分" },
+    { id: "mistake_zero", name: "错题清零王", desc: "重练消灭错题本" }
+  ];
+
   const guestProfile = {
     id: "__guest__",
     name: "小朋友",
     grade: 0,
-    color: "#1B5E4E",
+    color: "#1B438A",
     mistakes: [],
     streak: 0,
     lastCheckinDate: "",
-    checkedTasks: {}
+    checkedTasks: {},
+    stars: 0,
+    bestCombo: 0,
+    blitzBest: 0,
+    clearedCount: 0,
+    badges: [],
+    masteredPoems: []
   };
 
   const defaultState = {
@@ -31,12 +53,16 @@
     activeChildId: "",
     profiles: [],
     onboardingSkipped: false,
+    soundOn: true,
     foundationTab: "words",
+    activePoemId: null,
+    poemFilter: "all", // all | todo | mastered
     readingTab: "passages",
     activePassageId: "rp1",
     activeEssayId: "e1",
     writingTab: "essays",
     practiceTab: "quiz",
+    practiceScreen: "lobby", // lobby | playing
     maskMode: false,
     showPinyin: true,
     showPassagePinyin: true,
@@ -48,15 +74,135 @@
 
   let state = loadState();
   let miniQuizState = { quizId: null, selected: null };
+  let dailyVerseOffset = 0;
+  let focusPoemId = null;
   let speakingKey = null;
   let quizSession = {
+    mode: "classic", // classic | blitz | poetry | mistakes
     list: [],
     index: 0,
     selected: null,
     correctCount: 0,
+    answeredCount: 0,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    earnedStars: 0,
+    timeLeft: 60,
     finished: false,
-    isMistakeMode: false
+    newRecord: false
   };
+  let blitzTimer = null;
+  let blitzAdvanceTimer = null;
+  let audioCtx = null;
+
+  function ensureChildStats(p) {
+    if (!p) return guestProfile;
+    if (typeof p.stars !== "number") p.stars = 0;
+    if (typeof p.bestCombo !== "number") p.bestCombo = 0;
+    if (typeof p.blitzBest !== "number") p.blitzBest = 0;
+    if (typeof p.clearedCount !== "number") p.clearedCount = 0;
+    if (!Array.isArray(p.badges)) p.badges = [];
+    if (!Array.isArray(p.masteredPoems)) p.masteredPoems = [];
+    if (!Array.isArray(p.mistakes)) p.mistakes = [];
+    if (!p.checkedTasks || typeof p.checkedTasks !== "object") p.checkedTasks = {};
+    return p;
+  }
+
+  function getRankInfo(stars) {
+    let idx = 0;
+    for (let i = 0; i < RANKS.length; i++) {
+      if (stars >= RANKS[i].min) idx = i;
+    }
+    const cur = RANKS[idx];
+    const next = RANKS[idx + 1] || null;
+    const pct = next ? Math.min(100, Math.round(((stars - cur.min) / (next.min - cur.min)) * 100)) : 100;
+    return { cur, next, pct };
+  }
+
+  function playSound(type) {
+    if (!state.soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const playTone = (freq, start, dur, vol) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type === "wrong" ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq, now + start);
+        gain.gain.setValueAtTime(vol, now + start);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + start);
+        osc.stop(now + start + dur);
+      };
+      if (type === "correct") {
+        playTone(523.25, 0, 0.14, 0.12);
+        playTone(659.25, 0.08, 0.18, 0.12);
+      } else if (type === "wrong") {
+        playTone(220, 0, 0.16, 0.1);
+        playTone(185, 0.1, 0.2, 0.09);
+      } else if (type === "win") {
+        playTone(523.25, 0, 0.14, 0.12);
+        playTone(659.25, 0.1, 0.14, 0.12);
+        playTone(783.99, 0.2, 0.16, 0.12);
+        playTone(1046.5, 0.32, 0.32, 0.14);
+      }
+    } catch {}
+  }
+
+  function launchConfetti() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const canvas = document.createElement("canvas");
+    canvas.className = "confetti-canvas";
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    const colors = ["#2563EB", "#F59E0B", "#E04F33", "#38BDF8", "#D96B8C", "#10B981"];
+    const pieces = Array.from({ length: 68 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 140,
+      w: 7 + Math.random() * 6,
+      h: 4 + Math.random() * 5,
+      vx: (Math.random() - 0.5) * 4,
+      vy: 3 + Math.random() * 4.5,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.2,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    const start = performance.now();
+    function frame(now) {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      if (elapsed < 2200) requestAnimationFrame(frame);
+      else canvas.remove();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function stopBlitzTimers() {
+    clearInterval(blitzTimer);
+    clearTimeout(blitzAdvanceTimer);
+    blitzTimer = null;
+    blitzAdvanceTimer = null;
+  }
 
   function loadState() {
     try {
@@ -78,6 +224,7 @@
         activeChildId: state.activeChildId,
         profiles: state.profiles,
         onboardingSkipped: state.onboardingSkipped,
+        soundOn: state.soundOn,
         showPinyin: state.showPinyin,
         showPassagePinyin: state.showPassagePinyin,
         showZhipi: state.showZhipi,
@@ -87,8 +234,8 @@
   }
 
   function activeChild() {
-    if (state.profiles.length === 0) return guestProfile;
-    return state.profiles.find((p) => p.id === state.activeChildId) || state.profiles[0];
+    if (state.profiles.length === 0) return ensureChildStats(guestProfile);
+    return ensureChildStats(state.profiles.find((p) => p.id === state.activeChildId) || state.profiles[0]);
   }
 
   function currentGrade() {
@@ -115,7 +262,17 @@
       .replace(/"/g, "&quot;");
   }
 
+  function formatRichText(str) {
+    return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, '<strong class="q-em">$1</strong>');
+  }
+
   let toastTimer = null;
+  function hideToast() {
+    const el = document.getElementById("toast");
+    clearTimeout(toastTimer);
+    if (el) el.hidden = true;
+  }
+
   function showToast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg;
@@ -126,42 +283,128 @@
     }, 2200);
   }
 
-  /* ==================== 中文语音朗读 (Web Speech API) ==================== */
+  /* ==================== 中文语音朗读（智能优选高清中文人声 + 古诗自然停顿） ==================== */
+  let preferredZhVoice = null;
+  let activeAudioEl = null;
+
+  function pickBestChineseVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const zhVoices = voices.filter((v) => /zh|cmn|chinese/i.test(v.lang || "") || /中文|普通话|Tingting|Xiaoxiao|Yunxi|Meijia/i.test(v.name || ""));
+    if (zhVoices.length === 0) return null;
+
+    const scoreVoice = (v) => {
+      const name = `${v.name} ${v.lang}`.toLowerCase();
+      let score = 0;
+      if (/zh-cn|zh_cn|cmn-hans/.test(name)) score += 30;
+      if (/xiaoxiao|yunxi|xiaoyi|yunjian|natural|neural|online/.test(name)) score += 100;
+      if (/enhanced|premium|siri|google/.test(name)) score += 60;
+      if (/tingting|ting-ting/.test(name)) score += 25;
+      if (/compact/.test(name)) score -= 20;
+      return score;
+    };
+
+    zhVoices.sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    preferredZhVoice = zhVoices[0];
+    return preferredZhVoice;
+  }
+
+  if ("speechSynthesis" in window) {
+    pickBestChineseVoice();
+    window.speechSynthesis.onvoiceschanged = pickBestChineseVoice;
+  }
+
   function stopSpeaking() {
+    if (activeAudioEl) {
+      try {
+        activeAudioEl.pause();
+        activeAudioEl.currentTime = 0;
+      } catch {}
+      activeAudioEl = null;
+    }
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     speakingKey = null;
     document.querySelectorAll("[data-speak-key]").forEach((btn) => {
       btn.classList.remove("speaking");
-      btn.querySelector("span").textContent = "语音朗读";
+      const label = btn.querySelector("span");
+      if (label) label.textContent = btn.dataset.defaultLabel || "语音朗读";
     });
   }
 
-  function toggleSpeak(key, text, btnEl) {
-    if (!("speechSynthesis" in window)) {
-      showToast("当前浏览器暂不支持语音朗读");
-      return;
+  function speakQueue(segments, onDone) {
+    let idx = 0;
+    const voice = preferredZhVoice || pickBestChineseVoice();
+    function next() {
+      if (idx >= segments.length || !speakingKey) {
+        if (onDone) onDone();
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(segments[idx++]);
+      utter.lang = "zh-CN";
+      if (voice) utter.voice = voice;
+      utter.rate = 0.85;
+      utter.pitch = 1.02;
+      utter.onend = () => {
+        if (speakingKey) setTimeout(next, 260);
+      };
+      utter.onerror = () => stopSpeaking();
+      window.speechSynthesis.speak(utter);
     }
+    next();
+  }
+
+  function toggleSpeak(key, text, btnEl, audioSrc) {
     if (speakingKey === key) {
       stopSpeaking();
       return;
     }
     stopSpeaking();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "zh-CN";
-    utter.rate = 0.92;
     speakingKey = key;
     if (btnEl) {
+      const label = btnEl.querySelector("span");
+      if (label && !btnEl.dataset.defaultLabel) btnEl.dataset.defaultLabel = label.textContent;
       btnEl.classList.add("speaking");
-      btnEl.querySelector("span").textContent = "停止朗读";
+      if (label) label.textContent = "停止朗读";
     }
-    utter.onend = () => stopSpeaking();
-    utter.onerror = () => stopSpeaking();
-    window.speechSynthesis.speak(utter);
+
+    const fallbackToBrowser = () => {
+      if (!speakingKey || speakingKey !== key) return;
+      if (!("speechSynthesis" in window)) {
+        stopSpeaking();
+        showToast("当前浏览器暂不支持语音朗读");
+        return;
+      }
+      const segments = text.split(/(?<=[。？！])/).map((s) => s.trim()).filter(Boolean);
+      speakQueue(segments.length ? segments : [text], () => stopSpeaking());
+    };
+
+    if (audioSrc) {
+      const audio = new Audio(audioSrc);
+      activeAudioEl = audio;
+      audio.onended = () => stopSpeaking();
+      audio.onerror = () => {
+        if (activeAudioEl === audio) activeAudioEl = null;
+        fallbackToBrowser();
+      };
+      audio.play().catch(() => {
+        if (activeAudioEl === audio) activeAudioEl = null;
+        fallbackToBrowser();
+      });
+      return;
+    }
+
+    fallbackToBrowser();
   }
 
   const SPEAKER_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+  let previousView = "home";
+
+  function goBackView() {
+    const target = (previousView && previousView !== state.view) ? previousView : "home";
+    setView(target);
+  }
 
   /* ==================== 多孩切换与头部同步 ==================== */
   function updateHeader() {
@@ -174,12 +417,17 @@
     document.getElementById("activeChildGrade").textContent = hasProfiles ? (GRADE_NAMES[child.grade] || "全部年级") : "点击添加";
 
     const badge = document.getElementById("mistakeBadge");
-    if (child.mistakes.length > 0) {
-      badge.textContent = child.mistakes.length;
-      badge.hidden = false;
-    } else {
-      badge.hidden = true;
-    }
+    const mobileBadge = document.getElementById("mobileMistakeBadge");
+    const mCount = child.mistakes.length;
+    [badge, mobileBadge].forEach((b) => {
+      if (!b) return;
+      if (mCount > 0) {
+        b.textContent = mCount > 99 ? "99+" : mCount;
+        b.hidden = false;
+      } else {
+        b.hidden = true;
+      }
+    });
 
     renderChildPopover();
   }
@@ -258,6 +506,7 @@
     }
 
     miniQuizState = { quizId: null, selected: null };
+    dailyVerseOffset = 0;
     quizSession.list = [];
     saveState();
     updateHeader();
@@ -384,7 +633,14 @@
 
   function setView(viewName, subTab) {
     stopSpeaking();
+    stopBlitzTimers();
+    hideToast();
+    if (state.view && state.view !== viewName) {
+      previousView = state.view;
+    }
     state.view = viewName;
+    if (viewName === "practice") state.practiceScreen = "lobby";
+    if (viewName === "foundations" && subTab !== "poems") state.activePoemId = null;
     if (subTab) {
       if (viewName === "foundations") state.foundationTab = subTab;
       if (viewName === "reading") state.readingTab = subTab;
@@ -433,12 +689,13 @@
     const checkedToday = child.lastCheckinDate === todayKey;
 
     const poemsForGrade = DATA.poems.filter((p) => matchGrade(p.grade));
-    const dailyPoem = (poemsForGrade.length ? poemsForGrade : DATA.poems)[(new Date().getDate()) % (poemsForGrade.length || DATA.poems.length)];
+    const versePool = poemsForGrade.length ? poemsForGrade : DATA.poems;
+    const dailyPoem = versePool[(new Date().getDate() + dailyVerseOffset) % versePool.length];
 
     const tasks = g
       ? [
-          { time: g.dailyPlan[0].time, task: g.dailyPlan[0].task, goView: "foundations", goSub: gNum <= 2 ? "pinyin" : "words", goText: gNum <= 2 ? "练拼音" : "去自测" },
-          { time: g.dailyPlan[1].time, task: g.dailyPlan[1].task, goView: gNum <= 2 ? "foundations" : "reading", goSub: gNum <= 2 ? "poems" : "passages", goText: gNum <= 2 ? "去背诗" : "去精读" },
+          { time: g.dailyPlan[0].time, task: g.dailyPlan[0].task, goView: "foundations", goSub: gNum === 1 ? "pinyin" : "words", goText: gNum === 1 ? "练拼音" : "去自测" },
+          { time: g.dailyPlan[1].time, task: g.dailyPlan[1].task, goView: gNum === 1 ? "foundations" : "reading", goSub: gNum === 1 ? "poems" : "passages", goText: gNum === 1 ? "去背诗" : "去精读" },
           { time: g.dailyPlan[2].time, task: g.dailyPlan[2].task, goView: gNum === 1 ? "copybook" : "writing", goSub: "essays", goText: gNum === 1 ? "去练字" : "去写作" }
         ]
       : [
@@ -491,8 +748,14 @@
         </div>
 
         <div class="hero-verse-box">
-          <div class="hero-verse-text">“${dailyPoem.lines[2].text}${dailyPoem.lines[3].text}”</div>
-          <div class="hero-verse-author">${dailyPoem.dynasty} · ${dailyPoem.author}《${dailyPoem.title}》</div>
+          <div class="hero-verse-main" id="heroVerseGoBtn" title="点击查看全诗与注释">
+            <div class="hero-verse-text">“${dailyPoem.lines[2].text}${dailyPoem.lines[3].text}”</div>
+            <div class="hero-verse-author">${dailyPoem.dynasty} · ${dailyPoem.author}《${dailyPoem.title}》</div>
+          </div>
+          <div class="hero-verse-actions">
+            <button type="button" class="hero-verse-btn" id="heroVerseNextBtn">换一句</button>
+            <button type="button" class="hero-verse-btn" id="heroVerseFullBtn">读全诗与注释</button>
+          </div>
         </div>
       </section>
 
@@ -503,7 +766,12 @@
           <section class="card-surface">
             <div class="card-head">
               <h2>今日轻学习任务</h2>
-              <span class="meta-line">已完成 ${doneCount} / ${tasks.length}</span>
+              <span class="meta-line ${doneCount === tasks.length ? "task-done-pill" : ""}">
+                ${doneCount === tasks.length ? "今日已全部完成" : `已完成 ${doneCount} / ${tasks.length}`}
+              </span>
+            </div>
+            <div class="task-progress-track" role="progressbar" aria-valuenow="${Math.round((doneCount / tasks.length) * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="今日学习任务完成进度">
+              <div class="task-progress-fill ${doneCount === tasks.length ? "complete" : ""}" style="width:${Math.round((doneCount / tasks.length) * 100)}%"></div>
             </div>
             <div class="task-list">
               ${tasks.map((t, idx) => {
@@ -530,7 +798,7 @@
               <button type="button" class="btn-quiet" style="padding:5px 11px;font-size:12.5px;" id="nextMiniQuizBtn">换一题</button>
             </div>
             <div class="meta-line" style="margin-bottom:8px;">${miniQ.grade}年级 · ${miniQ.category}</div>
-            <p class="mini-quiz-q">${miniQ.question}</p>
+            <p class="mini-quiz-q">${formatRichText(miniQ.question)}</p>
             <div class="mini-quiz-opts">
               ${miniQ.options.map((opt, idx) => {
                 let cls = "mini-opt";
@@ -619,6 +887,18 @@
     document.getElementById("heroStartQuizBtn").addEventListener("click", () => setView("practice", "quiz"));
     document.getElementById("heroCheckinBtn").addEventListener("click", () => handleCheckin(false));
 
+    const openDailyPoem = () => {
+      state.activePoemId = dailyPoem.id;
+      setView("foundations", "poems");
+    };
+    document.getElementById("heroVerseGoBtn").addEventListener("click", openDailyPoem);
+    document.getElementById("heroVerseFullBtn").addEventListener("click", openDailyPoem);
+    document.getElementById("heroVerseNextBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      dailyVerseOffset += 1;
+      renderHome();
+    });
+
     root.querySelectorAll("[data-go-view]").forEach((btn) => {
       btn.addEventListener("click", () => setView(btn.dataset.goView, btn.dataset.goSub));
     });
@@ -658,7 +938,8 @@
   function renderFoundations() {
     const root = document.getElementById("view-foundations");
     const tab = state.foundationTab;
-    let bodyHtml = "";
+    const modeTitleMap = { classic: "经典闯关", blitz: "60秒闪电挑战", poetry: "古诗名句对对碰", mistakes: "错题消灭战" };
+    const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
 
     if (tab === "pinyin" && DATA.pinyin) {
       const py = DATA.pinyin;
@@ -786,7 +1067,7 @@
       const conjs = DATA.foundations.conjunctions;
 
       bodyHtml = `
-        <h2>修辞手法与答题作用</h2>
+        <h2>修辞手法与答题作用（${rhet.length} 种）</h2>
         <div class="cards-two-col">
           ${rhet.map((r) => `
             <article class="info-card">
@@ -799,10 +1080,10 @@
               <p class="meta-line" style="margin:0 0 6px;">例句：${r.example}</p>
               <p class="meta-line" style="margin:0;color:var(--red-pen);">避坑：${r.pitfall}</p>
             </article>
-          `).join("")}
+          `).join("") || `<p class="section-sub">一年级以说完整话为主，二年级起将陆续学习比喻、拟人等修辞手法。</p>`}
         </div>
 
-        <h2>病句修改六大病因</h2>
+        <h2>病句修改常见病因（${errs.length} 类）</h2>
         <div class="cards-two-col">
           ${errs.map((e) => `
             <article class="info-card">
@@ -814,7 +1095,7 @@
           `).join("")}
         </div>
 
-        <h2>常用关联词速查</h2>
+        <h2>常用关联词速查（${conjs.length} 类）</h2>
         <div class="cards-two-col">
           ${conjs.map((c) => `
             <article class="info-card">
@@ -826,76 +1107,170 @@
         </div>
       `;
     } else if (tab === "poems") {
-      const poems = DATA.poems.filter((p) => matchGrade(p.grade));
+      const child = activeChild();
+      const gradePoems = DATA.poems.filter((p) => matchGrade(p.grade));
+      const basePoems = (state.showAllGradesContent || gradePoems.length === 0) ? DATA.poems : gradePoems;
+      const masteredCount = basePoems.filter((p) => child.masteredPoems.includes(p.id)).length;
+
+      if (state.activePoemId) {
+        const p = DATA.poems.find((item) => item.id === state.activePoemId) || basePoems[0];
+        const curList = basePoems.some((item) => item.id === p.id) ? basePoems : DATA.poems;
+        const pIdx = curList.findIndex((item) => item.id === p.id);
+        const isMastered = child.masteredPoems.includes(p.id);
+        const fullText = `${p.title}，${p.dynasty}，${p.author}。${p.lines.map((l) => l.text).join("")}`;
+
+        root.innerHTML = `
+          ${UI.subpageBar({
+            backId: "poemBackBtn",
+            backLabel: "返回古诗目录",
+            rightHtml: `
+              <button type="button" class="btn-quiet" style="padding:6px 11px;font-size:12.5px;" data-speak-key="poem-${p.id}" data-speak-text="${escapeHtml(fullText)}" data-audio-src="./assets/audio/poems/${p.id}.mp3">
+                ${SPEAKER_SVG}
+                <span>语音朗读</span>
+              </button>
+              <button type="button" class="btn-quiet" style="padding:6px 11px;font-size:12.5px;" id="togglePinyinBtn">${state.showPinyin ? "隐藏拼音" : "显示拼音"}</button>
+              <button type="button" class="btn-redpen ${state.poemBlankMode ? "active" : ""}" style="padding:6px 11px;font-size:12.5px;" id="togglePoemBlankBtn">
+                ${state.poemBlankMode ? "退出挖空" : "名句挖空"}
+              </button>
+              <button type="button" class="btn-quiet" style="padding:6px 11px;font-size:12.5px;" id="toggleFontSizeBtn">${state.largeReading ? "标准字" : "大字"}</button>
+            `
+          })}
+
+          <article class="poem-detail-sheet ${state.largeReading ? "large-reading" : ""}">
+            <div class="poem-detail-head">
+              <h2>${p.title}</h2>
+              <div class="meta-line">${p.dynasty} · ${p.author} · ${p.grade}年级必背</div>
+            </div>
+
+            <div class="poem-verses" style="padding:22px 18px;">
+              ${p.lines.map((line, idx) => {
+                if (state.poemBlankMode && idx === p.blankLineIndex) {
+                  return `<div class="poem-line"><button type="button" class="poem-blank-btn" data-reveal="${escapeHtml(line.text)}">点击核对名句</button></div>`;
+                }
+                return `
+                  <div class="poem-line">
+                    ${state.showPinyin ? `<div class="poem-pinyin">${line.pinyin}</div>` : ""}
+                    <div class="poem-text">${line.text}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="poem-footnotes">
+              <p><strong>字词注释：</strong>${p.notes}</p>
+              <p><strong>情感主旨：</strong>${p.theme}</p>
+              <p style="color:var(--red-pen);"><strong>考试常考：</strong>${p.examPoint}</p>
+            </div>
+
+            <div class="poem-detail-footer">
+              <button type="button" class="btn-quiet" id="prevPoemBtn">上一首</button>
+              <button type="button" class="${isMastered ? "btn-quiet" : "btn-primary"}" id="toggleMasterPoemBtn">
+                ${isMastered ? "已背熟 ✓（点击取消）" : "标记已背熟 (+5 星)"}
+              </button>
+              <button type="button" class="btn-quiet" id="nextPoemBtn">下一首</button>
+            </div>
+          </article>
+        `;
+
+        document.getElementById("poemBackBtn").addEventListener("click", () => {
+          stopSpeaking();
+          state.activePoemId = null;
+          renderFoundations();
+        });
+        document.getElementById("toggleFontSizeBtn").addEventListener("click", () => { state.largeReading = !state.largeReading; saveState(); renderFoundations(); });
+        document.getElementById("togglePinyinBtn").addEventListener("click", () => { state.showPinyin = !state.showPinyin; saveState(); renderFoundations(); });
+        document.getElementById("togglePoemBlankBtn").addEventListener("click", () => { state.poemBlankMode = !state.poemBlankMode; renderFoundations(); });
+        document.getElementById("prevPoemBtn").addEventListener("click", () => {
+          stopSpeaking();
+          state.activePoemId = curList[(pIdx - 1 + curList.length) % curList.length].id;
+          renderFoundations();
+        });
+        document.getElementById("nextPoemBtn").addEventListener("click", () => {
+          stopSpeaking();
+          state.activePoemId = curList[(pIdx + 1) % curList.length].id;
+          renderFoundations();
+        });
+        document.getElementById("toggleMasterPoemBtn").addEventListener("click", () => {
+          if (child.masteredPoems.includes(p.id)) {
+            child.masteredPoems = child.masteredPoems.filter((id) => id !== p.id);
+            showToast("已取消背熟标记");
+          } else {
+            child.masteredPoems.push(p.id);
+            child.stars += 5;
+            playSound("correct");
+            showToast(`太棒了！《${p.title}》已背熟，学霸星 +5`);
+          }
+          saveState();
+          renderFoundations();
+        });
+        root.querySelectorAll(".poem-blank-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            btn.textContent = btn.dataset.reveal;
+            btn.style.background = "var(--pine-soft)";
+            btn.style.borderColor = "var(--pine-mid)";
+            btn.style.color = "var(--pine)";
+          });
+        });
+        root.querySelectorAll("[data-speak-key]").forEach((btn) => {
+          btn.addEventListener("click", () => toggleSpeak(btn.dataset.speakKey, btn.dataset.speakText, btn, btn.dataset.audioSrc));
+        });
+        return;
+      }
+
+      const filteredPoems = basePoems.filter((p) => {
+        if (state.poemFilter === "mastered") return child.masteredPoems.includes(p.id);
+        if (state.poemFilter === "todo") return !child.masteredPoems.includes(p.id);
+        return true;
+      });
+
       bodyHtml = `
         <div class="poem-hero-strip">
           <div>
-            <h2 style="margin:0 0 4px;font-family:var(--font-serif);font-size:21px;">必背古诗词 · 朗读与挖空背诵</h2>
-            <div class="meta-line">当前年级共收录 ${poems.length} 首经典古诗，支持标准中文语音朗读</div>
+            <h2 style="margin:0 0 4px;font-family:var(--font-serif);font-size:21px;">必背古诗词 · 轻目录墙</h2>
+            <div class="meta-line">已背熟 <strong>${masteredCount}</strong> / ${basePoems.length} 首 · 点击任意诗名进入单首沉浸背诵</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-quiet" id="toggleFontSizeBtn">${state.largeReading ? "标准字号" : "大字护眼"}</button>
-            <button type="button" class="btn-quiet" id="togglePinyinBtn">${state.showPinyin ? "隐藏拼音" : "显示拼音"}</button>
-            <button type="button" class="btn-redpen ${state.poemBlankMode ? "active" : ""}" id="togglePoemBlankBtn">
-              ${state.poemBlankMode ? "退出挖空" : "名句挖空自测"}
-            </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPoemsBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.poems.length}首)`}</button>` : ""}
+            <div class="segmented-bar" role="tablist">
+              <button type="button" class="seg-item ${state.poemFilter === "all" ? "active" : ""}" data-pfilter="all">全部</button>
+              <button type="button" class="seg-item ${state.poemFilter === "todo" ? "active" : ""}" data-pfilter="todo">待背诵</button>
+              <button type="button" class="seg-item ${state.poemFilter === "mastered" ? "active" : ""}" data-pfilter="mastered">已背熟</button>
+            </div>
           </div>
         </div>
 
-        <div class="poem-sheets ${state.largeReading ? "large-reading" : ""}">
-          ${poems.map((p) => {
-            const fullText = `${p.title}，${p.dynasty}，${p.author}。${p.lines.map((l) => l.text).join("")}`;
+        <div class="poem-dir-grid">
+          ${filteredPoems.map((p) => {
+            const done = child.masteredPoems.includes(p.id);
             return `
-              <article class="poem-sheet">
-                <div class="poem-sheet-head">
-                  <div>
-                    <h3 class="poem-sheet-title">${p.title}</h3>
-                    <div class="meta-line">${p.dynasty} · ${p.author} · ${p.grade}年级</div>
-                  </div>
-                  <button type="button" class="btn-quiet" style="padding:6px 11px;font-size:12.5px;" data-speak-key="poem-${p.id}" data-speak-text="${escapeHtml(fullText)}">
-                    ${SPEAKER_SVG}
-                    <span>语音朗读</span>
-                  </button>
+              <button type="button" class="poem-dir-card ${done ? "mastered" : ""}" data-open-poem="${p.id}">
+                <div class="poem-dir-top">
+                  <span class="poem-dir-title">${p.title}</span>
+                  ${done ? `<span class="poem-mastered-dot" title="已背熟"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>` : `<span class="meta-line">${p.grade}年级</span>`}
                 </div>
-                <div class="poem-verses">
-                  ${p.lines.map((line, idx) => {
-                    if (state.poemBlankMode && idx === p.blankLineIndex) {
-                      return `<div class="poem-line"><button type="button" class="poem-blank-btn" data-reveal="${escapeHtml(line.text)}">点击核对名句</button></div>`;
-                    }
-                    return `
-                      <div class="poem-line">
-                        ${state.showPinyin ? `<div class="poem-pinyin">${line.pinyin}</div>` : ""}
-                        <div class="poem-text">${line.text}</div>
-                      </div>
-                    `;
-                  }).join("")}
-                </div>
-                <div class="poem-footnotes">
-                  <p><strong>注释：</strong>${p.notes}</p>
-                  <p><strong>主旨：</strong>${p.theme}</p>
-                  <p style="color:var(--red-pen);"><strong>考点：</strong>${p.examPoint}</p>
-                </div>
-              </article>
+                <div class="meta-line">${p.dynasty} · ${p.author}</div>
+                <div class="poem-dir-preview">${p.lines[0].text}${p.lines[1] ? p.lines[1].text : ""}</div>
+              </button>
             `;
-          }).join("")}
+          }).join("") || `<p class="section-sub">当前筛选下暂无古诗，可切换「全部」查看。</p>`}
         </div>
       `;
     }
 
     root.innerHTML = `
-      <div class="section-head">
-        <div>
-          <h1>基础知识库</h1>
-          <p class="section-sub">当前已按「${escapeHtml(activeChild().name)} · ${GRADE_NAMES[currentGrade()]}」筛选高频核心考点。</p>
-        </div>
-        <div class="segmented-bar" role="tablist">
-          <button type="button" class="seg-item ${tab === "pinyin" ? "active" : ""}" data-ftab="pinyin">拼音乐园</button>
-          <button type="button" class="seg-item ${tab === "words" ? "active" : ""}" data-ftab="words">字词与多音字</button>
-          <button type="button" class="seg-item ${tab === "grammar" ? "active" : ""}" data-ftab="grammar">修辞与病句</button>
-          <button type="button" class="seg-item ${tab === "poems" ? "active" : ""}" data-ftab="poems">必背古诗词</button>
-        </div>
-      </div>
-
+      ${UI.pageHeader({
+        title: "基础知识库",
+        subtitle: `当前已按「${escapeHtml(activeChild().name)} · ${GRADE_NAMES[currentGrade()]}」筛选高频核心考点。`,
+        showBack: true,
+        rightHtml: `
+          <div class="segmented-bar" role="tablist">
+            <button type="button" class="seg-item ${tab === "pinyin" ? "active" : ""}" data-ftab="pinyin">拼音乐园</button>
+            <button type="button" class="seg-item ${tab === "words" ? "active" : ""}" data-ftab="words">字词与多音字</button>
+            <button type="button" class="seg-item ${tab === "grammar" ? "active" : ""}" data-ftab="grammar">修辞与病句</button>
+            <button type="button" class="seg-item ${tab === "poems" ? "active" : ""}" data-ftab="poems">必背古诗词</button>
+          </div>
+        `
+      })}
       ${bodyHtml}
     `;
 
@@ -903,9 +1278,28 @@
       b.addEventListener("click", () => {
         stopSpeaking();
         state.foundationTab = b.dataset.ftab;
+        state.activePoemId = null;
         renderFoundations();
       });
     });
+
+    root.querySelectorAll("[data-open-poem]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activePoemId = btn.dataset.openPoem;
+        renderFoundations();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      });
+    });
+
+    root.querySelectorAll("[data-pfilter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.poemFilter = btn.dataset.pfilter;
+        renderFoundations();
+      });
+    });
+
+    const allPoemsBtn = document.getElementById("toggleAllPoemsBtn");
+    if (allPoemsBtn) allPoemsBtn.addEventListener("click", () => { state.showAllGradesContent = !state.showAllGradesContent; renderFoundations(); });
 
     const maskBtn = document.getElementById("toggleMaskBtn");
     if (maskBtn) maskBtn.addEventListener("click", () => { state.maskMode = !state.maskMode; renderFoundations(); });
@@ -949,13 +1343,22 @@
         window.speechSynthesis.speak(u);
       });
     });
+
+    if (tab === "poems" && focusPoemId) {
+      const targetCard = document.getElementById(`poem-card-${focusPoemId}`);
+      if (targetCard) {
+        setTimeout(() => targetCard.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+      }
+      focusPoemId = null;
+    }
   }
 
   /* ==================== 3. 阅读理解精读 ==================== */
   function renderReading() {
     const root = document.getElementById("view-reading");
     const tab = state.readingTab;
-    let bodyHtml = "";
+    const modeTitleMap = { classic: "经典闯关", blitz: "60秒闪电挑战", poetry: "古诗名句对对碰", mistakes: "错题消灭战" };
+    const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
 
     if (tab === "passages") {
       const gradePassages = DATA.readingPassages.filter((p) => matchGrade(p.grade));
@@ -1016,8 +1419,8 @@
             ${current.questions.map((q, idx) => `
               <div class="question-card">
                 <div class="meta-line">第 ${idx + 1} 题 · ${q.type}</div>
-                <div class="question-prompt">${q.question}</div>
-                <textarea class="answer-input" placeholder="先自己写一写答题思路，再对照采分点核对"></textarea>
+                <div class="question-prompt">${formatRichText(q.question)}</div>
+                <textarea class="answer-input" aria-label="写下第 ${idx + 1} 题的答题思路" placeholder="先自己写一写答题思路，再对照采分点核对"></textarea>
                 <div class="q-toolbar">
                   <button type="button" class="btn-redpen" data-clues="${q.clueIds.join(",")}">红笔标出原文线索</button>
                   <button type="button" class="btn-quiet" data-reveal-ans="ans-${q.id}">核对答案与采分点</button>
@@ -1054,17 +1457,17 @@
     }
 
     root.innerHTML = `
-      <div class="section-head">
-        <div>
-          <h1>阅读理解精读</h1>
-          <p class="section-sub">先在原文用红笔划出依据，再套答题公式分点作答，稳拿阅卷采分点。</p>
-        </div>
-        <div class="segmented-bar" role="tablist">
-          <button type="button" class="seg-item ${tab === "passages" ? "active" : ""}" data-rtab="passages">互动精读真题</button>
-          <button type="button" class="seg-item ${tab === "formulas" ? "active" : ""}" data-rtab="formulas">10 大答题公式</button>
-        </div>
-      </div>
-
+      ${UI.pageHeader({
+        title: "阅读理解精读",
+        subtitle: "先在原文用红笔划出依据，再套答题公式分点作答，稳拿阅卷采分点。",
+        showBack: true,
+        rightHtml: `
+          <div class="segmented-bar" role="tablist">
+            <button type="button" class="seg-item ${tab === "passages" ? "active" : ""}" data-rtab="passages">互动精读真题</button>
+            <button type="button" class="seg-item ${tab === "formulas" ? "active" : ""}" data-rtab="formulas">10 大答题公式</button>
+          </div>
+        `
+      })}
       ${bodyHtml}
     `;
 
@@ -1107,8 +1510,18 @@
     root.querySelectorAll("[data-clues]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const ids = btn.dataset.clues.split(",");
-        root.querySelectorAll(".sentence").forEach((s) => s.classList.toggle("clue-active", ids.includes(s.dataset.sid)));
-        showToast("已在左侧原文用红笔波浪线标出依据");
+        let firstClue = null;
+        root.querySelectorAll(".sentence").forEach((s) => {
+          const hit = ids.includes(s.dataset.sid);
+          s.classList.toggle("clue-active", hit);
+          if (hit && !firstClue) firstClue = s;
+        });
+        if (firstClue && window.innerWidth <= 960) {
+          const rect = firstClue.getBoundingClientRect();
+          const targetY = Math.max(0, rect.top + window.scrollY - 92);
+          window.scrollTo({ top: targetY, behavior: "smooth" });
+        }
+        showToast("已在原文用红笔波浪线标出依据");
       });
     });
 
@@ -1127,7 +1540,8 @@
   function renderWriting() {
     const root = document.getElementById("view-writing");
     const tab = state.writingTab;
-    let bodyHtml = "";
+    const modeTitleMap = { classic: "经典闯关", blitz: "60秒闪电挑战", poetry: "古诗名句对对碰", mistakes: "错题消灭战" };
+    const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
 
     if (tab === "essays") {
       const gradeEssays = DATA.modelEssays.filter((e) => matchGrade(e.grade));
@@ -1265,19 +1679,19 @@
     }
 
     root.innerHTML = `
-      <div class="section-head">
-        <div>
-          <h1>作文与看图写话</h1>
-          <p class="section-sub">拆解高分范文的真实写法，配合好词好句与提纲骨架，告别没话写和流水账。</p>
-        </div>
-        <div class="segmented-bar" role="tablist">
-          <button type="button" class="seg-item ${tab === "essays" ? "active" : ""}" data-wtab="essays">朱批范文</button>
-          <button type="button" class="seg-item ${tab === "methods" ? "active" : ""}" data-wtab="methods">分级技法</button>
-          <button type="button" class="seg-item ${tab === "materials" ? "active" : ""}" data-wtab="materials">好词好句</button>
-          <button type="button" class="seg-item ${tab === "outline" ? "active" : ""}" data-wtab="outline">提纲生成</button>
-        </div>
-      </div>
-
+      ${UI.pageHeader({
+        title: "作文与看图写话",
+        subtitle: "拆解高分范文的真实写法，配合好词好句与提纲骨架，告别没话写和流水账。",
+        showBack: true,
+        rightHtml: `
+          <div class="segmented-bar" role="tablist">
+            <button type="button" class="seg-item ${tab === "essays" ? "active" : ""}" data-wtab="essays">朱批范文</button>
+            <button type="button" class="seg-item ${tab === "methods" ? "active" : ""}" data-wtab="methods">分级技法</button>
+            <button type="button" class="seg-item ${tab === "materials" ? "active" : ""}" data-wtab="materials">好词好句</button>
+            <button type="button" class="seg-item ${tab === "outline" ? "active" : ""}" data-wtab="outline">提纲生成</button>
+          </div>
+        `
+      })}
       ${bodyHtml}
     `;
 
@@ -1361,21 +1775,126 @@
     }
   }
 
-  /* ==================== 5. 闯关与错题本（按孩子独立保存） ==================== */
-  function startQuiz(mistakeOnly) {
-    const child = activeChild();
-    const pool = mistakeOnly
-      ? DATA.quizzes.filter((q) => child.mistakes.includes(q.id))
-      : DATA.quizzes.filter((q) => matchGrade(q.grade));
+  /* ==================== 5. 趣味闯关大厅与错题本（3大模式 + 段位勋章 + 家庭荣誉榜） ==================== */
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
 
+  function buildPoetryQuestions() {
+    const gradePoems = DATA.poems.filter((p) => matchGrade(p.grade));
+    const pool = gradePoems.length >= 4 ? gradePoems : DATA.poems;
+    const allLines = DATA.poems.flatMap((p) => p.lines.map((l) => l.text.replace(/[，。？！]+$/g, "")));
+    return shuffleArr(pool).slice(0, 6).map((p, idx) => {
+      const pairStart = p.lines.length >= 4 ? 2 : 0;
+      const upper = p.lines[pairStart].text;
+      const lowerClean = p.lines[pairStart + 1].text.replace(/[，。？！]+$/g, "");
+      const distractors = shuffleArr(allLines.filter((l) => l !== lowerClean && Math.abs(l.length - lowerClean.length) <= 2)).slice(0, 3);
+      const opts = shuffleArr([lowerClean, ...distractors]);
+      return {
+        id: `poetry_${p.id}_${idx}`,
+        grade: p.grade,
+        category: "古诗对对碰",
+        question: `《${p.title}》（${p.dynasty} · ${p.author}）：“${upper}” 的下一句是？`,
+        options: opts,
+        answer: opts.indexOf(lowerClean),
+        explanation: `${p.lines[pairStart].text}${p.lines[pairStart + 1].text} —— ${p.theme}`,
+        isGenerated: true
+      };
+    });
+  }
+
+  function finishQuizSession() {
+    stopBlitzTimers();
+    quizSession.finished = true;
+    const child = activeChild();
+    child.stars += quizSession.earnedStars;
+    child.clearedCount += 1;
+    if (quizSession.maxCombo > child.bestCombo) {
+      child.bestCombo = quizSession.maxCombo;
+      quizSession.newRecord = true;
+    }
+    if (quizSession.mode === "blitz" && quizSession.earnedStars > child.blitzBest) {
+      child.blitzBest = quizSession.earnedStars;
+      quizSession.newRecord = true;
+    }
+
+    const unlock = (id) => {
+      if (!child.badges.includes(id)) child.badges.push(id);
+    };
+    unlock("first_clear");
+    if (quizSession.maxCombo >= 5) unlock("combo_5");
+    if (quizSession.mode === "blitz" && quizSession.earnedStars >= 50) unlock("blitz_50");
+    if (quizSession.mode === "mistakes" && child.mistakes.length === 0) unlock("mistake_zero");
+
+    saveState();
+    updateHeader();
+
+    const rate = quizSession.answeredCount > 0 ? quizSession.correctCount / quizSession.answeredCount : 0;
+    if (rate >= 0.6 && quizSession.correctCount > 0) {
+      playSound("win");
+      launchConfetti();
+    }
+    renderPractice();
+  }
+
+  function startQuizMode(mode) {
+    stopBlitzTimers();
+    const child = activeChild();
+    const gradePool = DATA.quizzes.filter((q) => matchGrade(q.grade));
+    const basePool = gradePool.length >= 5 ? gradePool : DATA.quizzes;
+
+    let list = [];
+    if (mode === "mistakes") {
+      list = DATA.quizzes.filter((q) => child.mistakes.includes(q.id));
+      if (list.length === 0) {
+        showToast("错题本已经清空啦！");
+        return;
+      }
+    } else if (mode === "poetry") {
+      list = buildPoetryQuestions();
+    } else if (mode === "blitz") {
+      list = shuffleArr(basePool).concat(shuffleArr(DATA.quizzes));
+    } else {
+      list = shuffleArr(basePool).slice(0, 5);
+    }
+
+    state.practiceTab = "quiz";
+    state.practiceScreen = "playing";
     quizSession = {
-      list: pool.length > 0 ? pool : DATA.quizzes,
+      mode,
+      list,
       index: 0,
       selected: null,
       correctCount: 0,
+      answeredCount: 0,
+      hearts: 3,
+      combo: 0,
+      maxCombo: 0,
+      earnedStars: 0,
+      timeLeft: 60,
       finished: false,
-      isMistakeMode: Boolean(mistakeOnly)
+      newRecord: false
     };
+
+    if (mode === "blitz") {
+      blitzTimer = setInterval(() => {
+        quizSession.timeLeft -= 1;
+        const timerEl = document.getElementById("blitzTimerPill");
+        if (timerEl) {
+          timerEl.textContent = `${quizSession.timeLeft}s`;
+          timerEl.classList.toggle("urgent", quizSession.timeLeft <= 10);
+        }
+        if (quizSession.timeLeft <= 0) {
+          finishQuizSession();
+        }
+      }, 1000);
+    }
+
     renderPractice();
   }
 
@@ -1383,44 +1902,161 @@
     const root = document.getElementById("view-practice");
     const child = activeChild();
     const tab = state.practiceTab;
+    const rank = getRankInfo(child.stars);
 
-    if (tab === "quiz" && quizSession.list.length === 0) {
-      startQuiz(false);
-      return;
-    }
+    const HEART_SVG = (lost) => `<svg class="heart-svg ${lost ? "lost" : ""}" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+    const STAR_SVG = (lit) => `<svg width="34" height="34" viewBox="0 0 24 24" fill="${lit ? "#F59E0B" : "#E4E8F0"}" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+
+    const modeTitleMap = { classic: "经典闯关", blitz: "60秒闪电挑战", poetry: "古诗名句对对碰", mistakes: "错题消灭战" };
+    const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
 
     let bodyHtml = "";
+    if (tab === "quiz" && state.practiceScreen === "lobby") {
+      const boardProfiles = state.profiles.length > 0
+        ? state.profiles.map(ensureChildStats).slice().sort((a, b) => b.stars - a.stars)
+        : [child];
 
-    if (tab === "quiz") {
+      bodyHtml = `
+        <!-- 孩子段位与学霸星成长条 -->
+        <section class="rank-banner">
+          <div class="rank-left">
+            <div class="rank-title-row">
+              <span class="rank-pill">${rank.cur.title}</span>
+              <span style="font-size:13.5px;color:rgba(255,255,255,0.85);">${escapeHtml(child.name)} · ${GRADE_NAMES[currentGrade()]}</span>
+            </div>
+            <div class="rank-progress-wrap">
+              <div class="rank-progress-bar"><div class="rank-progress-fill" style="width:${rank.pct}%"></div></div>
+              <div style="font-size:12.5px;color:rgba(255,255,255,0.82);">
+                ${rank.next ? `距离「${rank.next.title}」还差 ${rank.next.min - child.stars} 颗学霸星` : "已登顶最高语文段位「锦绣状元」！"}
+              </div>
+            </div>
+          </div>
+          <div class="rank-stats">
+            <div class="rank-stat-box"><strong>${child.stars}</strong><span>学霸星</span></div>
+            <div class="rank-stat-box"><strong>${child.bestCombo}</strong><span>最高连击</span></div>
+            <div class="rank-stat-box"><strong>${child.blitzBest}</strong><span>闪电最高分</span></div>
+          </div>
+        </section>
+
+        <!-- 三大趣味闯关模式 -->
+        <div class="mode-grid">
+          <article class="mode-card">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            </div>
+            <h3>经典闯关（3 颗红心）</h3>
+            <p>每局 5 道年级精选好题，答对连击加分、答错扣 1 颗心，3 分钟轻松通关赢 3 星！</p>
+            <button type="button" class="btn-primary" data-start-mode="classic">开始经典闯关</button>
+          </article>
+
+          <article class="mode-card">
+            <div class="tile-icon red">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </div>
+            <h3>60 秒闪电挑战</h3>
+            <p>倒计时 60 秒极速连答，答完自动切题，冲击个人历史最高分与闪电勋章！</p>
+            <button type="button" class="btn-primary" data-start-mode="blitz">开启闪电冲榜</button>
+          </article>
+
+          <article class="mode-card">
+            <div class="tile-icon gold">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            </div>
+            <h3>古诗名句对对碰</h3>
+            <p>从 32 首课标必背古诗随机出上句选下句，轻松玩出扎实古诗词默写功底！</p>
+            <button type="button" class="btn-primary" data-start-mode="poetry">挑战古诗接龙</button>
+          </article>
+        </div>
+
+        <!-- 成就勋章 + 家庭荣誉榜 -->
+        <div class="hall-lower-grid">
+          <section class="card-surface">
+            <div class="card-head">
+              <h2>成就勋章墙</h2>
+              <span class="meta-line">已解锁 ${child.badges.length} / ${BADGE_DEFS.length}</span>
+            </div>
+            <div class="badge-grid">
+              ${BADGE_DEFS.map((b) => {
+                const ok = child.badges.includes(b.id);
+                return `
+                  <div class="badge-item ${ok ? "unlocked" : ""}">
+                    <div class="badge-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path></svg>
+                    </div>
+                    <div>
+                      <strong>${b.name}</strong>
+                      <span>${ok ? "已解锁" : b.desc}</span>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </section>
+
+          <section class="card-surface">
+            <div class="card-head">
+              <h2>家庭学习荣誉榜</h2>
+              <button type="button" class="btn-quiet" style="padding:4px 10px;font-size:12px;" id="boardManageBtn">管理孩子</button>
+            </div>
+            <div class="board-list">
+              ${boardProfiles.map((p, idx) => `
+                <div class="board-row ${p.id === child.id ? "me" : ""}">
+                  <span class="board-rank-num">${idx + 1}</span>
+                  <span class="child-avatar" style="background:${p.color || "#1B438A"}">${escapeHtml(p.name.slice(0, 1))}</span>
+                  <div style="flex:1;min-width:0;">
+                    <strong style="font-size:14.5px;">${escapeHtml(p.name)}</strong>
+                    <div class="meta-line">${getRankInfo(p.stars).cur.title} · 最高连击 ${p.bestCombo}</div>
+                  </div>
+                  <strong style="color:var(--pine);font-variant-numeric:tabular-nums;">${p.stars} 星</strong>
+                </div>
+              `).join("")}
+            </div>
+          </section>
+        </div>
+      `;
+    } else if (tab === "quiz" && state.practiceScreen === "playing") {
       if (quizSession.finished) {
-        const total = quizSession.list.length;
+        const total = Math.max(1, quizSession.answeredCount);
         const rate = Math.round((quizSession.correctCount / total) * 100);
+        const starCount = rate >= 85 ? 3 : rate >= 60 ? 2 : (quizSession.correctCount > 0 ? 1 : 0);
         bodyHtml = `
           <div class="exam-sheet" style="text-align:center;">
             <div class="exam-meta">
-              <span>${escapeHtml(child.name)} · ${quizSession.isMistakeMode ? "错题重练完成" : "本轮闯关完成"}</span>
+              <span>${escapeHtml(child.name)} · ${modeTitleMap[quizSession.mode] || "闯关"}结算</span>
               <span>正确率 ${rate}%</span>
             </div>
-            <h2 style="font-size:26px;margin-bottom:8px;">答对 ${quizSession.correctCount} / ${total} 题</h2>
+            <div class="result-stars">${STAR_SVG(starCount >= 1)}${STAR_SVG(starCount >= 2)}${STAR_SVG(starCount >= 3)}</div>
+            <h2 style="font-size:26px;margin-bottom:6px;">答对 ${quizSession.correctCount} / ${quizSession.answeredCount} 题 · 获得 +${quizSession.earnedStars} 学霸星</h2>
             <p class="section-sub" style="margin:0 auto 22px;">
-              ${rate >= 80 ? "掌握得很扎实！继续保持每天 15 分钟的好习惯。" : `答错的题目已自动收入「${escapeHtml(child.name)}的错题本」，过两天重练一遍即可清零。`}
+              本局最高连击 <strong>${quizSession.maxCombo}</strong> 次${quizSession.newRecord ? " · 刷新个人新纪录！" : ""}。
+              ${quizSession.hearts <= 0 ? "红心用完啦，再接再厉！" : (rate >= 80 ? "表现太亮眼了，继续保持！" : "错题已收入专属错题本，复习一遍就能全记住。")}
             </p>
             <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="btn-primary" id="restartQuizBtn">再测一轮</button>
-              <button type="button" class="btn-quiet" id="goMistakesBtn">查看错题本 (${child.mistakes.length})</button>
+              <button type="button" class="btn-primary" id="replayModeBtn">再来一局</button>
+              <button type="button" class="btn-quiet" id="backLobbyBtn">返回闯关大厅</button>
+              <button type="button" class="btn-quiet" id="goMistakesBtn">错题本 (${child.mistakes.length})</button>
             </div>
           </div>
         `;
       } else {
-        const q = quizSession.list[quizSession.index];
+        const q = quizSession.list[quizSession.index % quizSession.list.length];
         const answered = quizSession.selected !== null;
+        const isBlitz = quizSession.mode === "blitz";
+        const isClassic = quizSession.mode === "classic";
         bodyHtml = `
           <div class="exam-sheet">
-            <div class="exam-meta">
-              <span>${q.grade}年级 · ${q.category}</span>
-              <span>第 ${quizSession.index + 1} / ${quizSession.list.length} 题</span>
+            <div class="game-hud">
+              <div class="hud-group">
+                <span class="meta-line" style="font-weight:600;color:var(--ink-2);">${q.grade}年级 · ${q.category}</span>
+                ${isClassic ? `<span class="hearts-row" title="剩余红心">${HEART_SVG(quizSession.hearts < 1)}${HEART_SVG(quizSession.hearts < 2)}${HEART_SVG(quizSession.hearts < 3)}</span>` : ""}
+              </div>
+              <div class="hud-group">
+                ${quizSession.combo >= 2 ? `<span class="combo-pill">${quizSession.combo} 连击！</span>` : ""}
+                ${isBlitz ? `<span class="timer-pill ${quizSession.timeLeft <= 10 ? "urgent" : ""}" id="blitzTimerPill">${quizSession.timeLeft}s</span>` : `<span class="meta-line">第 ${quizSession.index + 1} / ${quizSession.list.length} 题</span>`}
+                <span class="meta-line" style="color:var(--pine);font-weight:700;">+${quizSession.earnedStars} 星</span>
+              </div>
             </div>
-            <p class="exam-question">${q.question}</p>
+            <p class="exam-question">${formatRichText(q.question)}</p>
             <div class="exam-options">
               ${q.options.map((opt, idx) => {
                 let cls = "exam-opt";
@@ -1431,16 +2067,16 @@
                 return `<button type="button" class="${cls}" data-opt="${idx}" ${answered ? "disabled" : ""}>${String.fromCharCode(65 + idx)}. ${opt}</button>`;
               }).join("")}
             </div>
-            ${answered ? `
+            ${answered && !isBlitz ? `
               <div class="exam-explain">
                 <strong style="color:${quizSession.selected === q.answer ? "var(--pine)" : "var(--red-pen)"};">
-                  ${quizSession.selected === q.answer ? "回答正确：" : `答错了（已收入${escapeHtml(child.name)}的错题本）：`}
+                  ${quizSession.selected === q.answer ? (quizSession.combo >= 3 ? `太棒了！${quizSession.combo} 连击加分：` : "回答正确：") : "答错了（已收入错题本）："}
                 </strong>
                 ${q.explanation}
               </div>
               <div style="margin-top:18px;text-align:right;">
                 <button type="button" class="btn-primary" id="nextQuizBtn">
-                  ${quizSession.index + 1 < quizSession.list.length ? "下一题" : "查看成绩"}
+                  ${(quizSession.index + 1 < quizSession.list.length && quizSession.hearts > 0) ? "下一题" : "查看本局战绩"}
                 </button>
               </div>
             ` : ""}
@@ -1453,13 +2089,13 @@
         ? `
           <div class="exam-sheet" style="text-align:center;">
             <h2>${escapeHtml(child.name)}的错题本已清零</h2>
-            <p class="section-sub" style="margin:0 auto 20px;">目前没有待复习错题，去「互动闯关」测一测吧。</p>
-            <button type="button" class="btn-primary" id="startNormalBtn">开始闯关</button>
+            <p class="section-sub" style="margin:0 auto 20px;">目前没有待复习错题，回闯关大厅再赢几颗学霸星吧！</p>
+            <button type="button" class="btn-primary" id="startNormalBtn">回到闯关大厅</button>
           </div>
         `
         : `
           <div class="controls-bar">
-            <div class="meta-line">${escapeHtml(child.name)}共有 ${mistakeList.length} 道错题，重练答对后自动移出</div>
+            <div class="meta-line">${escapeHtml(child.name)}共有 ${mistakeList.length} 道错题，重练答对后自动移出并奖励学霸星</div>
             <button type="button" class="btn-primary" id="retryMistakesBtn">重练全部错题</button>
           </div>
           <div class="cards-two-col">
@@ -1469,7 +2105,7 @@
                   <span class="meta-line">${q.grade}年级 · ${q.category}</span>
                   <button type="button" class="btn-quiet" style="padding:4px 10px;font-size:12px;" data-remove-m="${q.id}">标记已掌握</button>
                 </div>
-                <p style="margin:0 0 8px;font-weight:600;font-size:15px;">${q.question}</p>
+                <p style="margin:0 0 8px;font-weight:600;font-size:15px;">${formatRichText(q.question)}</p>
                 <p style="margin:0 0 6px;font-size:14px;color:var(--pine);font-weight:600;">正确答案：${q.options[q.answer]}</p>
                 <div class="meta-line">${q.explanation}</div>
               </article>
@@ -1478,72 +2114,144 @@
         `;
     }
 
-    root.innerHTML = `
-      <div class="section-head">
-        <div>
-          <h1>${escapeHtml(child.name)}的闯关与错题本</h1>
-          <p class="section-sub">按「${GRADE_NAMES[currentGrade()]}」自动出题，每个孩子的错题独立保存、互不干扰。</p>
-        </div>
-        <div class="segmented-bar" role="tablist">
-          <button type="button" class="seg-item ${tab === "quiz" ? "active" : ""}" data-ptab="quiz">互动闯关</button>
-          <button type="button" class="seg-item ${tab === "mistakes" ? "active" : ""}" data-ptab="mistakes">错题本 (${child.mistakes.length})</button>
-        </div>
-      </div>
+    const headerHtml = isPlaying
+      ? UI.subpageBar({
+          backId: "exitGameBtn",
+          backLabel: "返回闯关大厅",
+          rightHtml: `
+            <button type="button" class="btn-quiet" id="toggleSoundBtn" style="padding:6px 12px;font-size:13px;">
+              ${state.soundOn ? "音效：开" : "音效：关"}
+            </button>
+          `
+        })
+      : UI.pageHeader({
+          title: `${escapeHtml(child.name)}的趣味闯关`,
+          subtitle: "多种趣味挑战模式，边玩边涨段位、收勋章，错题自动沉淀复习。",
+          showBack: true,
+          rightHtml: `
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn-quiet" id="toggleSoundBtn" style="padding:7px 12px;">
+                ${state.soundOn ? "音效：开" : "音效：关"}
+              </button>
+              <div class="segmented-bar" role="tablist">
+                <button type="button" class="seg-item ${tab === "quiz" ? "active" : ""}" data-ptab="quiz">闯关大厅</button>
+                <button type="button" class="seg-item ${tab === "mistakes" ? "active" : ""}" data-ptab="mistakes">错题本 (${child.mistakes.length})</button>
+              </div>
+            </div>
+          `
+        });
 
+    root.innerHTML = `
+      ${headerHtml}
       ${bodyHtml}
     `;
 
+    const soundBtn = document.getElementById("toggleSoundBtn");
+    if (soundBtn) {
+      soundBtn.addEventListener("click", () => {
+        state.soundOn = !state.soundOn;
+        saveState();
+        renderPractice();
+        showToast(state.soundOn ? "已开启闯关轻音效" : "已静音");
+      });
+    }
+
     root.querySelectorAll("[data-ptab]").forEach((b) => {
       b.addEventListener("click", () => {
+        stopBlitzTimers();
         state.practiceTab = b.dataset.ptab;
-        if (state.practiceTab === "quiz" && quizSession.isMistakeMode) startQuiz(false);
-        else renderPractice();
+        if (state.practiceTab === "quiz") state.practiceScreen = "lobby";
+        renderPractice();
       });
     });
+
+    root.querySelectorAll("[data-start-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => startQuizMode(btn.dataset.startMode));
+    });
+
+    const boardManage = document.getElementById("boardManageBtn");
+    if (boardManage) {
+      boardManage.addEventListener("click", () => {
+        renderChildModal();
+        document.getElementById("childModal").hidden = false;
+      });
+    }
+
+    const exitBtn = document.getElementById("exitGameBtn");
+    if (exitBtn) {
+      exitBtn.addEventListener("click", () => {
+        stopBlitzTimers();
+        state.practiceScreen = "lobby";
+        renderPractice();
+      });
+    }
 
     root.querySelectorAll("[data-opt]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.opt);
-        const q = quizSession.list[quizSession.index];
+        const q = quizSession.list[quizSession.index % quizSession.list.length];
         quizSession.selected = idx;
+        quizSession.answeredCount += 1;
+
         if (idx === q.answer) {
           quizSession.correctCount += 1;
-          if (child.mistakes.includes(q.id)) {
+          quizSession.combo += 1;
+          if (quizSession.combo > quizSession.maxCombo) quizSession.maxCombo = quizSession.combo;
+          quizSession.earnedStars += 10 + (quizSession.combo >= 3 ? 5 : 0);
+          playSound("correct");
+          if (!q.isGenerated && child.mistakes.includes(q.id)) {
             child.mistakes = child.mistakes.filter((id) => id !== q.id);
           }
-        } else if (!child.mistakes.includes(q.id)) {
-          child.mistakes.push(q.id);
+        } else {
+          quizSession.combo = 0;
+          if (quizSession.mode === "classic") quizSession.hearts = Math.max(0, quizSession.hearts - 1);
+          playSound("wrong");
+          if (!q.isGenerated && !child.mistakes.includes(q.id)) {
+            child.mistakes.push(q.id);
+          }
         }
         saveState();
         updateHeader();
         renderPractice();
+
+        if (quizSession.mode === "blitz") {
+          blitzAdvanceTimer = setTimeout(() => {
+            if (quizSession.finished) return;
+            quizSession.index += 1;
+            quizSession.selected = null;
+            renderPractice();
+          }, 550);
+        }
       });
     });
 
     const nextBtn = document.getElementById("nextQuizBtn");
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
-        if (quizSession.index + 1 < quizSession.list.length) {
+        if (quizSession.hearts <= 0 || quizSession.index + 1 >= quizSession.list.length) {
+          finishQuizSession();
+        } else {
           quizSession.index += 1;
           quizSession.selected = null;
-        } else {
-          quizSession.finished = true;
+          renderPractice();
         }
-        renderPractice();
       });
     }
 
-    const restartBtn = document.getElementById("restartQuizBtn");
-    if (restartBtn) restartBtn.addEventListener("click", () => startQuiz(false));
+    const replayBtn = document.getElementById("replayModeBtn");
+    if (replayBtn) replayBtn.addEventListener("click", () => startQuizMode(quizSession.mode));
+
+    const backLobby = document.getElementById("backLobbyBtn");
+    if (backLobby) backLobby.addEventListener("click", () => { state.practiceScreen = "lobby"; renderPractice(); });
 
     const goM = document.getElementById("goMistakesBtn");
     if (goM) goM.addEventListener("click", () => { state.practiceTab = "mistakes"; renderPractice(); });
 
     const startNorm = document.getElementById("startNormalBtn");
-    if (startNorm) startNorm.addEventListener("click", () => { state.practiceTab = "quiz"; startQuiz(false); });
+    if (startNorm) startNorm.addEventListener("click", () => { state.practiceTab = "quiz"; state.practiceScreen = "lobby"; renderPractice(); });
 
     const retryM = document.getElementById("retryMistakesBtn");
-    if (retryM) retryM.addEventListener("click", () => { state.practiceTab = "quiz"; startQuiz(true); });
+    if (retryM) retryM.addEventListener("click", () => startQuizMode("mistakes"));
 
     root.querySelectorAll("[data-remove-m]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1560,49 +2268,100 @@
   function setupSearch() {
     const input = document.getElementById("globalSearch");
     const dropdown = document.getElementById("searchDropdown");
+    const searchWrap = document.getElementById("searchWrap");
+    const mobileTrigger = document.getElementById("mobileSearchBtn");
+    const mobileClose = document.getElementById("mobileSearchCloseBtn");
+
+    function closeMobileSearch() {
+      if (searchWrap) searchWrap.classList.remove("mobile-open");
+      if (mobileTrigger) mobileTrigger.setAttribute("aria-expanded", "false");
+      dropdown.hidden = true;
+    }
+
+    if (mobileTrigger && searchWrap) {
+      mobileTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = !searchWrap.classList.contains("mobile-open");
+        searchWrap.classList.toggle("mobile-open", willOpen);
+        mobileTrigger.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+          setTimeout(() => input.focus(), 60);
+        } else {
+          dropdown.hidden = true;
+        }
+      });
+    }
+
+    if (mobileClose) {
+      mobileClose.addEventListener("click", () => {
+        input.value = "";
+        closeMobileSearch();
+      });
+    }
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeMobileSearch();
+        input.blur();
+      }
+    });
+
+    function rankMatch(primary, secondary, k) {
+      const p = primary.toLowerCase();
+      if (p === k) return 100;
+      if (p.startsWith(k)) return 80;
+      if (p.includes(k)) return 60;
+      if (secondary && secondary.toLowerCase().includes(k)) return 25;
+      return 0;
+    }
 
     function buildResults(keyword) {
       const k = keyword.trim().toLowerCase();
       if (!k) return [];
       const results = [];
 
-      DATA.foundations.polyphones.forEach((p) => {
-        const text = `${p.char} ${p.readings.map((r) => `${r.pinyin} ${r.words}`).join(" ")}`;
-        if (text.toLowerCase().includes(k)) {
-          results.push({ title: `多音字：${p.char}`, meta: p.tip, action: () => setView("foundations", "words") });
+      DATA.poems.forEach((p) => {
+        const body = p.lines.map((l) => l.text).join("");
+        const score = rankMatch(p.title, `${p.author} ${body} ${p.theme}`, k);
+        if (score > 0) {
+          results.push({ score: score + 6, title: `古诗：《${p.title}》(${p.author})`, meta: `${p.grade}年级 · ${p.lines[0].text}`, action: () => setView("foundations", "poems") });
         }
       });
 
       DATA.foundations.idioms.forEach((i) => {
-        if (`${i.word} ${i.meaning} ${i.type}`.toLowerCase().includes(k)) {
-          results.push({ title: `成语：${i.word}`, meta: i.meaning, action: () => setView("foundations", "words") });
+        const score = rankMatch(i.word, `${i.meaning} ${i.type}`, k);
+        if (score > 0) {
+          results.push({ score: score + 4, title: `成语：${i.word}`, meta: i.meaning, action: () => setView("foundations", "words") });
         }
       });
 
-      DATA.poems.forEach((p) => {
-        const body = p.lines.map((l) => l.text).join("");
-        if (`${p.title} ${p.author} ${body} ${p.theme}`.toLowerCase().includes(k)) {
-          results.push({ title: `古诗：《${p.title}》(${p.author})`, meta: `${p.grade}年级 · ${p.lines[0].text}`, action: () => setView("foundations", "poems") });
+      DATA.foundations.polyphones.forEach((p) => {
+        const readingText = p.readings.map((r) => `${r.pinyin} ${r.words}`).join(" ");
+        const score = rankMatch(p.char, readingText, k);
+        if (score > 0) {
+          results.push({ score, title: `多音字：${p.char}`, meta: p.tip, action: () => setView("foundations", "words") });
         }
       });
 
       DATA.readingFormulas.forEach((f) => {
-        if (`${f.title} ${f.formula} ${f.signal}`.toLowerCase().includes(k)) {
-          results.push({ title: `阅读公式：${f.title}`, meta: f.formula, action: () => setView("reading", "formulas") });
+        const score = rankMatch(f.title, `${f.formula} ${f.signal}`, k);
+        if (score > 0) {
+          results.push({ score: score + 3, title: `阅读公式：${f.title}`, meta: f.formula, action: () => setView("reading", "formulas") });
         }
       });
 
       DATA.modelEssays.forEach((e) => {
-        if (`${e.title} ${e.genre} ${e.summary}`.toLowerCase().includes(k)) {
-          results.push({ title: `范文：《${e.title}》`, meta: `${e.grade}年级 · ${e.genre}`, action: () => setView("writing", "essays") });
+        const score = rankMatch(e.title, `${e.genre} ${e.summary}`, k);
+        if (score > 0) {
+          results.push({ score: score + 2, title: `范文：《${e.title}》`, meta: `${e.grade}年级 · ${e.genre}`, action: () => setView("writing", "essays") });
         }
       });
 
       if ("字帖田字格描红拼音写字表".includes(k) || k.includes("字帖") || k.includes("写字")) {
-        results.push({ title: "北云同步习字帖", meta: "统编一年级上册拼音与写字表 A4 描红打印", action: () => setView("copybook") });
+        results.push({ score: 75, title: "北云同步习字帖", meta: "统编一年级上册拼音与写字表 A4 描红打印", action: () => setView("copybook") });
       }
 
-      return results.slice(0, 8);
+      return results.sort((a, b) => b.score - a.score).slice(0, 8);
     }
 
     input.addEventListener("input", () => {
@@ -1624,15 +2383,17 @@
       dropdown.querySelectorAll("[data-sidx]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const item = list[Number(btn.dataset.sidx)];
-          dropdown.hidden = true;
           input.value = "";
+          closeMobileSearch();
           if (item) item.action();
         });
       });
     });
 
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".search-wrap")) dropdown.hidden = true;
+      if (!e.target.closest(".search-wrap") && !e.target.closest("#mobileSearchBtn")) {
+        closeMobileSearch();
+      }
     });
   }
 
@@ -1775,7 +2536,65 @@
     });
   }
 
+  const THEME_KEY = "beiyun_theme_v1";
+  const THEME_MODES = [
+    {
+      id: "light",
+      label: "蔚蓝晴空",
+      metaColor: "#1B438A",
+      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`
+    },
+    {
+      id: "warm",
+      label: "暖纸护眼",
+      metaColor: "#E8DFCE",
+      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"></path></svg>`
+    },
+    {
+      id: "dark",
+      label: "静夜护眼",
+      metaColor: "#0F172A",
+      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`
+    }
+  ];
+
+  function applyTheme(themeId, silent) {
+    const mode = THEME_MODES.find((m) => m.id === themeId) || THEME_MODES[0];
+    if (mode.id === "light") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", mode.id);
+    }
+    try { localStorage.setItem(THEME_KEY, mode.id); } catch (_) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", mode.metaColor);
+    const btn = document.getElementById("themeToggleBtn");
+    if (btn) {
+      btn.innerHTML = mode.icon;
+      btn.setAttribute("aria-label", `当前主题：${mode.label}，点击切换护眼主题`);
+      btn.setAttribute("title", `当前：${mode.label}（点击切换护眼模式）`);
+      btn.dataset.theme = mode.id;
+    }
+    if (!silent) showToast(`已切换至「${mode.label}」模式`);
+  }
+
+  function setupThemeToggle() {
+    let saved = "light";
+    try { saved = localStorage.getItem(THEME_KEY) || "light"; } catch (_) {}
+    applyTheme(saved, true);
+    const btn = document.getElementById("themeToggleBtn");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const cur = btn.dataset.theme || "light";
+        const idx = THEME_MODES.findIndex((m) => m.id === cur);
+        const next = THEME_MODES[(idx + 1) % THEME_MODES.length];
+        applyTheme(next.id, false);
+      });
+    }
+  }
+
   function init() {
+    setupThemeToggle();
     document.querySelectorAll("[data-view]").forEach((btn) => {
       btn.addEventListener("click", () => setView(btn.dataset.view));
     });
@@ -1783,10 +2602,13 @@
     document.getElementById("brandHomeLink").addEventListener("click", (e) => {
       e.preventDefault();
       setView("home");
+    });
 
-    if (state.profiles.length === 0 && !state.onboardingSkipped) {
-      openOnboardingModal();
-    }
+    const copyBackBtn = document.getElementById("copybookBackBtn");
+    if (copyBackBtn) copyBackBtn.addEventListener("click", goBackView);
+
+    document.getElementById("contentArea").addEventListener("click", (e) => {
+      if (e.target.closest("[data-go-back]")) goBackView();
     });
 
     setupSearch();

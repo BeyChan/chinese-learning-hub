@@ -1,16 +1,16 @@
 :root {
-  --bg-desk: #e8ece6;
-  --bg-panel: #fafbfa;
+  --bg-desk: #eef2f8;
+  --bg-panel: #f8fafd;
   --bg-white: #ffffff;
-  --ink-primary: #1c2420;
-  --ink-secondary: #4c5a53;
-  --ink-muted: #76847d;
-  --border-subtle: #dce2da;
-  --border-strong: #c4cec2;
-  --accent: #2b6a4f;
-  --accent-hover: #21543e;
-  --accent-soft: #e6f2ec;
-  --seal-red: #c84b31;
+  --ink-primary: #111827;
+  --ink-secondary: #475467;
+  --ink-muted: #667085;
+  --border-subtle: #e4e8f0;
+  --border-strong: #cdd5e1;
+  --accent: #1b438a;
+  --accent-hover: #2563eb;
+  --accent-soft: #ebf2ff;
+  --seal-red: #e04f33;
 
   --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-kai: "Kaiti SC", "STKaiti", "KaiTi", "DFKai-SB", "BiauKai", "FZKai-Z03", "Songti SC", serif;
@@ -65,8 +65,8 @@ html, body {
 .brand-seal {
   width: 34px;
   height: 34px;
-  border-radius: 6px;
-  background: var(--seal-red);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #2b6bf3, #1b438a);
   color: #fff;
   font-family: var(--font-kai);
   font-size: 20px;
@@ -75,7 +75,7 @@ html, body {
   align-items: center;
   justify-content: center;
   letter-spacing: 0;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
 }
 
 .brand-text h1 {
@@ -579,7 +579,7 @@ html, body {
 .sidebar-footer {
   padding: 10px 14px;
   border-top: 1px solid var(--border-subtle);
-  background: #f2f5f1;
+  background: #f1f5fb;
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--ink-secondary);
