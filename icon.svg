@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#1F6E5C"/>
+  <rect x="12" y="12" width="104" height="104" rx="20" fill="none" stroke="#EAF4F0" stroke-width="2.5" stroke-opacity="0.45"/>
+  <text x="64" y="86" text-anchor="middle" font-family="'Kaiti SC','STKaiti','Songti SC',serif" font-size="68" font-weight="700" fill="#FFFFFF">禾</text>
+</svg>

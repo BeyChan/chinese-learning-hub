@@ -1,0 +1,912 @@
+(function () {
+  'use strict';
+
+  const CURRICULUM = window.GRADE1_CURRICULUM || [];
+  const STORAGE_KEY = 'qinghe_grade1_copybook_2024_v3';
+
+  // 建立全册汉字字典，方便自定义输入时自动补全拼音/部首/笔顺/组词
+  const CHAR_DICT = new Map();
+  const ALL_KEYS = [];
+  const ALL_HANZI_KEYS = [];
+  const ALL_PINYIN_KEYS = [];
+
+  CURRICULUM.forEach((unit) => {
+    unit.lessons.forEach((lesson) => {
+      lesson.chars.forEach((item) => {
+        const key = `${lesson.id}::${item.char}`;
+        ALL_KEYS.push(key);
+        if (item.itemType === 'pinyin') {
+          ALL_PINYIN_KEYS.push(key);
+        } else {
+          ALL_HANZI_KEYS.push(key);
+          if (!CHAR_DICT.has(item.char)) {
+            CHAR_DICT.set(item.char, item);
+          }
+        }
+      });
+    });
+  });
+
+  // 默认选中第一单元（16个识字）+ 第二单元前2课拼音（6个单韵母），让用户一眼看到汉字+拼音完整效果
+  function getDefaultKeys() {
+    const keys = [];
+    const u1 = CURRICULUM[0];
+    if (u1) {
+      u1.lessons.forEach((l) => l.chars.forEach((c) => keys.push(`${l.id}::${c.char}`)));
+    }
+    const u2 = CURRICULUM[1];
+    if (u2) {
+      u2.lessons.slice(0, 2).forEach((l) => l.chars.forEach((c) => keys.push(`${l.id}::${c.char}`)));
+    }
+    return keys;
+  }
+
+  const DEFAULT_SETTINGS = {
+    sheetTitle: '一年级语文上册同步字帖',
+    gridType: 'tian',       // tian | mi | hui
+    gridColor: '#C84B31',   // #C84B31 | #2E7D5B | #6B7280
+    fontStyle: 'solid',     // solid | hollow
+    cols: 10,               // 8 | 10 | 12
+    traceCount: 4,          // 描红格数（不含首格范字）
+    traceOpacity: 30,       // 15 ~ 55
+    showPinyin: true,
+    showMeta: true,
+    showOrder: true,
+    showWords: true,
+    showLessonHeader: true,
+    showStudentBar: true,
+    customMode: 'append',   // append | only
+    customText: '',
+    customDedupe: true,
+    zoom: 85
+  };
+
+  let state = loadState();
+  let collapsedUnits = new Set();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_SETTINGS,
+          ...parsed.settings,
+          selectedKeys: new Set(
+            Array.isArray(parsed.selectedKeys) ? parsed.selectedKeys : getDefaultKeys()
+          )
+        };
+      }
+    } catch (_) {
+      // ignore storage errors
+    }
+    return {
+      ...DEFAULT_SETTINGS,
+      selectedKeys: new Set(getDefaultKeys())
+    };
+  }
+
+  function saveState() {
+    try {
+      const { selectedKeys, ...settings } = state;
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          settings,
+          selectedKeys: Array.from(selectedKeys)
+        })
+      );
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
+  // ==================== DOM 引用 ====================
+  const els = {
+    statSummary: document.getElementById('statSummary'),
+    zoomRange: document.getElementById('zoomRange'),
+    zoomValue: document.getElementById('zoomValue'),
+    printBtn: document.getElementById('printBtn'),
+    tabBtns: document.querySelectorAll('.tab-btn'),
+    tabPanels: document.querySelectorAll('.tab-panel'),
+    lessonSearch: document.getElementById('lessonSearch'),
+    selectAllHanziBtn: document.getElementById('selectAllHanziBtn'),
+    selectAllPinyinBtn: document.getElementById('selectAllPinyinBtn'),
+    selectAllBtn: document.getElementById('selectAllBtn'),
+    clearAllBtn: document.getElementById('clearAllBtn'),
+    curriculumTree: document.getElementById('curriculumTree'),
+    customModeGroup: document.getElementById('customModeGroup'),
+    customInput: document.getElementById('customInput'),
+    customDedupe: document.getElementById('customDedupe'),
+    clearCustomBtn: document.getElementById('clearCustomBtn'),
+    sheetTitle: document.getElementById('sheetTitle'),
+    gridTypeGroup: document.getElementById('gridTypeGroup'),
+    gridColorGroup: document.getElementById('gridColorGroup'),
+    fontStyleGroup: document.getElementById('fontStyleGroup'),
+    colsGroup: document.getElementById('colsGroup'),
+    traceCount: document.getElementById('traceCount'),
+    traceCountVal: document.getElementById('traceCountVal'),
+    traceOpacity: document.getElementById('traceOpacity'),
+    traceOpacityVal: document.getElementById('traceOpacityVal'),
+    showPinyin: document.getElementById('showPinyin'),
+    showMeta: document.getElementById('showMeta'),
+    showOrder: document.getElementById('showOrder'),
+    showWords: document.getElementById('showWords'),
+    showLessonHeader: document.getElementById('showLessonHeader'),
+    showStudentBar: document.getElementById('showStudentBar'),
+    resetSettingsBtn: document.getElementById('resetSettingsBtn'),
+    previewScaleWrap: document.getElementById('previewScaleWrap'),
+    pagesContainer: document.getElementById('pagesContainer')
+  };
+
+  // ==================== 侧边栏同步选字树 ====================
+  function renderCurriculumTree(filterText = '') {
+    const q = filterText.trim().toLowerCase();
+    const frag = document.createDocumentFragment();
+
+    CURRICULUM.forEach((unit) => {
+      const matchedLessons = unit.lessons.filter((lesson) => {
+        if (!q) return true;
+        if (
+          unit.unitName.toLowerCase().includes(q) ||
+          lesson.title.toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+        return lesson.chars.some(
+          (c) =>
+            c.char.toLowerCase().includes(q) ||
+            (c.pinyin && c.pinyin.toLowerCase().includes(q)) ||
+            (c.category && c.category.toLowerCase().includes(q))
+        );
+      });
+
+      if (matchedLessons.length === 0) return;
+
+      const unitKeys = [];
+      unit.lessons.forEach((l) =>
+        l.chars.forEach((c) => unitKeys.push(`${l.id}::${c.char}`))
+      );
+      const selectedUnitCount = unitKeys.filter((k) => state.selectedKeys.has(k)).length;
+      const allUnitSelected = selectedUnitCount === unitKeys.length && unitKeys.length > 0;
+      const someUnitSelected = selectedUnitCount > 0 && !allUnitSelected;
+
+      const unitEl = document.createElement('div');
+      unitEl.className = 'unit-block' + (collapsedUnits.has(unit.id) && !q ? ' collapsed' : '');
+
+      const header = document.createElement('div');
+      header.className = 'unit-header';
+
+      const headerLeft = document.createElement('div');
+      headerLeft.className = 'unit-header-left';
+
+      const unitCheckbox = document.createElement('input');
+      unitCheckbox.type = 'checkbox';
+      unitCheckbox.checked = allUnitSelected;
+      unitCheckbox.indeterminate = someUnitSelected;
+      unitCheckbox.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (unitCheckbox.checked) {
+          unitKeys.forEach((k) => state.selectedKeys.add(k));
+        } else {
+          unitKeys.forEach((k) => state.selectedKeys.delete(k));
+        }
+        saveState();
+        renderCurriculumTree(els.lessonSearch.value);
+        renderPages();
+      });
+
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = unit.unitName;
+
+      headerLeft.appendChild(unitCheckbox);
+      headerLeft.appendChild(titleSpan);
+
+      const unitUnitLabel = unit.kind === 'pinyin' ? '音' : unit.kind === 'mixed' ? '项' : '字';
+      const countSpan = document.createElement('span');
+      countSpan.className = 'unit-count';
+      countSpan.textContent = `${selectedUnitCount}/${unitKeys.length} ${unitUnitLabel}`;
+
+      header.appendChild(headerLeft);
+      header.appendChild(countSpan);
+      header.addEventListener('click', () => {
+        if (collapsedUnits.has(unit.id)) {
+          collapsedUnits.delete(unit.id);
+        } else {
+          collapsedUnits.add(unit.id);
+        }
+        unitEl.classList.toggle('collapsed');
+      });
+
+      const body = document.createElement('div');
+      body.className = 'unit-body';
+
+      matchedLessons.forEach((lesson) => {
+        const lessonKeys = lesson.chars.map((c) => `${lesson.id}::${c.char}`);
+        const lessonSelCount = lessonKeys.filter((k) => state.selectedKeys.has(k)).length;
+
+        const lessonRow = document.createElement('div');
+        lessonRow.className = 'lesson-row';
+
+        const lessonHeader = document.createElement('div');
+        lessonHeader.className = 'lesson-header';
+
+        const lessonLabel = document.createElement('label');
+        lessonLabel.className = 'lesson-label';
+
+        const lessonCb = document.createElement('input');
+        lessonCb.type = 'checkbox';
+        lessonCb.checked = lessonSelCount === lessonKeys.length;
+        lessonCb.indeterminate = lessonSelCount > 0 && lessonSelCount < lessonKeys.length;
+        lessonCb.addEventListener('change', () => {
+          if (lessonCb.checked) {
+            lessonKeys.forEach((k) => state.selectedKeys.add(k));
+          } else {
+            lessonKeys.forEach((k) => state.selectedKeys.delete(k));
+          }
+          saveState();
+          renderCurriculumTree(els.lessonSearch.value);
+          renderPages();
+        });
+
+        const lessonText = document.createElement('span');
+        lessonText.textContent = lesson.title;
+
+        lessonLabel.appendChild(lessonCb);
+        lessonLabel.appendChild(lessonText);
+        lessonHeader.appendChild(lessonLabel);
+
+        const pills = document.createElement('div');
+        pills.className = 'char-pills';
+
+        lesson.chars.forEach((item) => {
+          const key = `${lesson.id}::${item.char}`;
+          const isPinyin = item.itemType === 'pinyin';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'char-pill' +
+            (isPinyin ? ' is-pinyin' : '') +
+            (state.selectedKeys.has(key) ? ' selected' : '');
+          btn.textContent = item.char;
+          btn.title = isPinyin
+            ? `${item.char}（${item.category} · ${item.zone}）`
+            : `${item.char}（${item.pinyin}）· ${item.strokes}画`;
+          btn.addEventListener('click', () => {
+            if (state.selectedKeys.has(key)) {
+              state.selectedKeys.delete(key);
+            } else {
+              state.selectedKeys.add(key);
+            }
+            saveState();
+            renderCurriculumTree(els.lessonSearch.value);
+            renderPages();
+          });
+          pills.appendChild(btn);
+        });
+
+        lessonRow.appendChild(lessonHeader);
+        lessonRow.appendChild(pills);
+        body.appendChild(lessonRow);
+      });
+
+      unitEl.appendChild(header);
+      unitEl.appendChild(body);
+      frag.appendChild(unitEl);
+    });
+
+    els.curriculumTree.innerHTML = '';
+    els.curriculumTree.appendChild(frag);
+  }
+
+  // ==================== 组装待打印条目 ====================
+  function buildItemList() {
+    const items = [];
+
+    // 1. 课本同步生字与汉语拼音
+    if (state.customMode !== 'only') {
+      CURRICULUM.forEach((unit) => {
+        unit.lessons.forEach((lesson) => {
+          const picked = lesson.chars.filter((c) =>
+            state.selectedKeys.has(`${lesson.id}::${c.char}`)
+          );
+          if (picked.length > 0) {
+            if (state.showLessonHeader) {
+              items.push({
+                type: 'header',
+                title: `${unit.unitName.split('·')[0].trim()} · ${lesson.title}`
+              });
+            }
+            picked.forEach((c) => {
+              items.push({
+                type: c.itemType === 'pinyin' ? 'pinyin' : 'char',
+                data: c
+              });
+            });
+          }
+        });
+      });
+    }
+
+    // 2. 自定义汉字
+    const rawCustom = (state.customText || '').trim();
+    if (rawCustom) {
+      const hanMatches = rawCustom.match(/[\u4e00-\u9fff]/g) || [];
+      const customChars = state.customDedupe
+        ? Array.from(new Set(hanMatches))
+        : hanMatches;
+
+      if (customChars.length > 0) {
+        if (state.showLessonHeader) {
+          items.push({
+            type: 'header',
+            title: '自定义练习字词'
+          });
+        }
+        customChars.forEach((ch) => {
+          const dictEntry = CHAR_DICT.get(ch);
+          items.push({
+            type: 'char',
+            data: dictEntry || {
+              char: ch,
+              pinyin: '',
+              radical: '',
+              strokes: 0,
+              structure: '',
+              order: '',
+              words: []
+            }
+          });
+        });
+      }
+    }
+
+    return items;
+  }
+
+  // ==================== A4 精准分页引擎 ====================
+  function paginateItems(items) {
+    // A4总高297mm，上下padding合计20mm，页眉11.5mm，页脚6.5mm -> 安全可用高度256.5mm
+    const MAX_BODY_MM = 256.5;
+    const ROW_GAP_MM = 2.6;
+    const CONTENT_WIDTH_MM = 186;
+    const cellSizeMm = CONTENT_WIDTH_MM / state.cols;
+
+    const hasInfoBar = state.showMeta || state.showOrder || state.showWords;
+    const charRowHeightMm =
+      cellSizeMm +
+      (state.showPinyin ? 6.2 : 0) +
+      (hasInfoBar ? 5.2 : 0);
+    const pinyinRowHeightMm = 15.0 + (hasInfoBar ? 5.2 : 0);
+    const headerHeightMm = 6.0;
+
+    function getItemHeight(item) {
+      if (item.type === 'header') return headerHeightMm;
+      if (item.type === 'pinyin') return pinyinRowHeightMm;
+      return charRowHeightMm;
+    }
+
+    const pages = [];
+    let currentPage = [];
+    let usedMm = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const itemHeight = getItemHeight(item);
+      const gap = currentPage.length > 0 ? ROW_GAP_MM : 0;
+
+      // 防止孤立课文标题：若当前为小节标题且后有内容行，保证至少容纳“标题+第一行”
+      let requiredMm = gap + itemHeight;
+      if (item.type === 'header' && i + 1 < items.length && items[i + 1].type !== 'header') {
+        requiredMm += ROW_GAP_MM + getItemHeight(items[i + 1]);
+      }
+
+      if (currentPage.length > 0 && usedMm + requiredMm > MAX_BODY_MM) {
+        pages.push(currentPage);
+        currentPage = [];
+        usedMm = 0;
+      }
+
+      const nextGap = currentPage.length > 0 ? ROW_GAP_MM : 0;
+      currentPage.push(item);
+      usedMm += nextGap + itemHeight;
+    }
+
+    if (currentPage.length > 0) {
+      pages.push(currentPage);
+    }
+
+    return pages;
+  }
+
+  // ==================== SVG 矢量格线渲染 ====================
+  function getGridSvg(type, color) {
+    if (type === 'mi') {
+      return `
+        <svg class="grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="50" y1="0" x2="50" y2="100" stroke="${color}" stroke-width="0.9" stroke-dasharray="3,3" stroke-opacity="0.55" />
+          <line x1="0" y1="50" x2="100" y2="50" stroke="${color}" stroke-width="0.9" stroke-dasharray="3,3" stroke-opacity="0.55" />
+          <line x1="0" y1="0" x2="100" y2="100" stroke="${color}" stroke-width="0.7" stroke-dasharray="2.5,3.5" stroke-opacity="0.4" />
+          <line x1="100" y1="0" x2="0" y2="100" stroke="${color}" stroke-width="0.7" stroke-dasharray="2.5,3.5" stroke-opacity="0.4" />
+        </svg>`;
+    }
+    if (type === 'hui') {
+      return `
+        <svg class="grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="50" y1="0" x2="50" y2="100" stroke="${color}" stroke-width="0.7" stroke-dasharray="2.5,3.5" stroke-opacity="0.35" />
+          <line x1="0" y1="50" x2="100" y2="50" stroke="${color}" stroke-width="0.7" stroke-dasharray="2.5,3.5" stroke-opacity="0.35" />
+          <rect x="20" y="14" width="60" height="72" fill="none" stroke="${color}" stroke-width="0.9" stroke-dasharray="3,2.5" stroke-opacity="0.55" />
+        </svg>`;
+    }
+    return `
+      <svg class="grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="50" y1="0" x2="50" y2="100" stroke="${color}" stroke-width="0.9" stroke-dasharray="3,3" stroke-opacity="0.55" />
+        <line x1="0" y1="50" x2="100" y2="50" stroke="${color}" stroke-width="0.9" stroke-dasharray="3,3" stroke-opacity="0.55" />
+      </svg>`;
+  }
+
+  function getPinyinSvg(color) {
+    return `
+      <svg class="pinyin-svg" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="0" y1="10" x2="100" y2="10" stroke="${color}" stroke-width="0.7" stroke-dasharray="2.5,2.5" stroke-opacity="0.5" />
+        <line x1="0" y1="20" x2="100" y2="20" stroke="${color}" stroke-width="0.7" stroke-dasharray="2.5,2.5" stroke-opacity="0.5" />
+      </svg>`;
+  }
+
+  // 大号汉语拼音专用四线三格 SVG（第2线、第3线清晰虚线，中格微淡底色引导定位）
+  function getPinyinStripSvg(color) {
+    return `
+      <svg class="pinyin-strip-svg" viewBox="0 0 1000 90" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="0" y="30" width="1000" height="30" fill="${color}" fill-opacity="0.045" />
+        <line x1="0" y1="30" x2="1000" y2="30" stroke="${color}" stroke-width="1.0" stroke-dasharray="5,4" stroke-opacity="0.72" />
+        <line x1="0" y1="60" x2="1000" y2="60" stroke="${color}" stroke-width="1.0" stroke-dasharray="5,4" stroke-opacity="0.72" />
+      </svg>`;
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // 渲染汉语拼音四线三格大号描红行
+  function buildPinyinRowHtml(data) {
+    const showInfoBar = state.showMeta || state.showOrder || state.showWords;
+    let infoBarHtml = '';
+
+    if (showInfoBar) {
+      const leftParts = [];
+      if (state.showMeta) {
+        leftParts.push(
+          `<span class="info-tag">类别：<strong>${escapeHtml(data.category)}</strong> &nbsp; 位置：<strong>${escapeHtml(data.zone)}</strong></span>`
+        );
+      }
+      if (state.showOrder && data.tip) {
+        leftParts.push(`<span class="info-order">书写：${escapeHtml(data.tip)}</span>`);
+      }
+
+      let rightHtml = '';
+      if (state.showWords && data.tones) {
+        rightHtml = `<span class="info-words">四声：${escapeHtml(data.tones)}</span>`;
+      }
+
+      infoBarHtml = `
+        <div class="char-info-bar">
+          <div class="info-left">${leftParts.join('')}</div>
+          ${rightHtml}
+        </div>`;
+    }
+
+    // 较长音节（如 ang / yuan / ying）每行 6 位，短音节（如 a / b / zh）每行 8 位
+    const isWide = data.char.length >= 3;
+    const slotCount = isWide ? 6 : 8;
+    const traceLimit = Math.min(state.traceCount, slotCount - 1);
+    const traceClass = state.fontStyle === 'hollow' ? 'trace-hollow' : 'trace-solid';
+    const wideClass = isWide ? ' wide-syllable' : '';
+
+    let slotsHtml = '';
+    for (let i = 0; i < slotCount; i++) {
+      let glyphHtml = '';
+      if (i === 0) {
+        glyphHtml = `<span class="pinyin-glyph demo${wideClass}">${escapeHtml(data.char)}</span>`;
+      } else if (i <= traceLimit) {
+        glyphHtml = `<span class="pinyin-glyph ${traceClass}${wideClass}">${escapeHtml(data.char)}</span>`;
+      }
+      slotsHtml += `<div class="pinyin-slot">${glyphHtml}</div>`;
+    }
+
+    return `
+      <div class="char-row pinyin-practice-row">
+        ${infoBarHtml}
+        <div class="pinyin-practice-strip">
+          ${getPinyinStripSvg(state.gridColor)}
+          ${slotsHtml}
+        </div>
+      </div>`;
+  }
+
+  // 渲染汉字田字格描红行
+  function buildCharRowHtml(data) {
+    const showInfoBar = state.showMeta || state.showOrder || state.showWords;
+    let infoBarHtml = '';
+
+    if (showInfoBar) {
+      const leftParts = [];
+      if (state.showMeta && (data.radical || data.strokes || data.structure)) {
+        const metaPieces = [];
+        if (data.radical) metaPieces.push(`部首：<strong>${escapeHtml(data.radical)}</strong>`);
+        if (data.strokes) metaPieces.push(`笔画：<strong>${data.strokes}画</strong>`);
+        if (data.structure) metaPieces.push(`结构：${escapeHtml(data.structure)}`);
+        leftParts.push(`<span class="info-tag">${metaPieces.join(' &nbsp; ')}</span>`);
+      }
+      if (state.showOrder && data.order) {
+        leftParts.push(`<span class="info-order">笔顺：${escapeHtml(data.order)}</span>`);
+      }
+
+      let rightHtml = '';
+      if (state.showWords && data.words && data.words.length > 0) {
+        rightHtml = `<span class="info-words">组词：${data.words.map(escapeHtml).join('、')}</span>`;
+      }
+
+      if (leftParts.length > 0 || rightHtml) {
+        infoBarHtml = `
+          <div class="char-info-bar">
+            <div class="info-left">${leftParts.join('')}</div>
+            ${rightHtml}
+          </div>`;
+      } else {
+        infoBarHtml = `
+          <div class="char-info-bar">
+            <div class="info-left"><span class="info-tag">自定义练习字：<strong>${escapeHtml(data.char)}</strong></span></div>
+            <span class="info-words">组词：________________</span>
+          </div>`;
+      }
+    }
+
+    const gridSvg = getGridSvg(state.gridType, state.gridColor);
+    const pinyinSvg = state.showPinyin ? getPinyinSvg(state.gridColor) : '';
+    const traceLimit = Math.min(state.traceCount, state.cols - 1);
+    const traceClass = state.fontStyle === 'hollow' ? 'trace-hollow' : 'trace-solid';
+
+    let cellsHtml = '';
+    for (let c = 0; c < state.cols; c++) {
+      let glyphHtml = '';
+      if (c === 0) {
+        glyphHtml = `<span class="hanzi-glyph demo">${escapeHtml(data.char)}</span>`;
+      } else if (c <= traceLimit) {
+        glyphHtml = `<span class="hanzi-glyph ${traceClass}">${escapeHtml(data.char)}</span>`;
+      }
+
+      let pinyinHtml = '';
+      if (state.showPinyin) {
+        let pyText = '';
+        if (c === 0 && data.pinyin) {
+          pyText = `<span class="pinyin-text">${escapeHtml(data.pinyin)}</span>`;
+        } else if (c === 1 && traceLimit >= 1 && data.pinyin) {
+          pyText = `<span class="pinyin-text trace-pinyin">${escapeHtml(data.pinyin)}</span>`;
+        }
+        pinyinHtml = `<div class="pinyin-box">${pinyinSvg}${pyText}</div>`;
+      }
+
+      cellsHtml += `
+        <div class="grid-cell">
+          ${pinyinHtml}
+          <div class="hanzi-box">${gridSvg}${glyphHtml}</div>
+        </div>`;
+    }
+
+    return `
+      <div class="char-row cols-${state.cols}">
+        ${infoBarHtml}
+        <div class="grid-row">${cellsHtml}</div>
+      </div>`;
+  }
+
+  // ==================== 渲染所有 A4 页面 ====================
+  function renderPages() {
+    document.documentElement.style.setProperty('--grid-color', state.gridColor);
+    document.documentElement.style.setProperty('--trace-opacity', (state.traceOpacity / 100).toFixed(2));
+
+    const items = buildItemList();
+    const hanziCount = items.filter((it) => it.type === 'char').length;
+    const pinyinCount = items.filter((it) => it.type === 'pinyin').length;
+    const totalCount = hanziCount + pinyinCount;
+
+    if (totalCount === 0) {
+      els.statSummary.textContent = '已选 0 项 · 0 页';
+      els.pagesContainer.innerHTML = `
+        <div class="empty-state">
+          <h2>还没有选择需要练习的汉字或拼音</h2>
+          <p>请在左侧“同步选字”中勾选单元/课文（含拼音四线三格），或在“自定义字词”中输入汉字。</p>
+          <button type="button" class="btn-primary" id="emptyQuickSelect">一键载入默认示例（第一单元 + 单韵母）</button>
+        </div>`;
+      const quickBtn = document.getElementById('emptyQuickSelect');
+      if (quickBtn) {
+        quickBtn.addEventListener('click', () => {
+          state.customMode = 'append';
+          state.selectedKeys = new Set(getDefaultKeys());
+          syncControlsFromState();
+          saveState();
+          renderCurriculumTree(els.lessonSearch.value);
+          renderPages();
+        });
+      }
+      applyPreviewZoom();
+      return;
+    }
+
+    const pages = paginateItems(items);
+    const statParts = [];
+    if (hanziCount > 0) statParts.push(`${hanziCount} 汉字`);
+    if (pinyinCount > 0) statParts.push(`${pinyinCount} 拼音`);
+    els.statSummary.textContent = `已选 ${statParts.join(' + ')} · 共 ${pages.length} 页 A4`;
+
+    const titleText = escapeHtml(state.sheetTitle.trim() || '一年级语文上册同步字帖');
+    const studentBarHtml = state.showStudentBar
+      ? `<div class="student-bar">
+          <span class="student-field">班级<span class="field-line short"></span></span>
+          <span class="student-field">姓名<span class="field-line"></span></span>
+          <span class="student-field">日期<span class="field-line"></span></span>
+          <span class="student-field">评价<span class="stars">☆☆☆☆☆</span></span>
+        </div>`
+      : '';
+
+    const pagesHtml = pages
+      .map((pageItems, idx) => {
+        const bodyHtml = pageItems
+          .map((item) => {
+            if (item.type === 'header') {
+              return `
+                <div class="lesson-divider">
+                  <span class="lesson-divider-badge">${escapeHtml(item.title)}</span>
+                  <span class="lesson-divider-line"></span>
+                </div>`;
+            }
+            if (item.type === 'pinyin') {
+              return buildPinyinRowHtml(item.data);
+            }
+            return buildCharRowHtml(item.data);
+          })
+          .join('');
+
+        return `
+          <article class="a4-page" aria-label="第 ${idx + 1} 页">
+            <header class="page-header">
+              <div class="page-title-block">
+                <h2 class="page-title">${titleText}</h2>
+                <span class="page-subtitle">统编新版 · 一上</span>
+              </div>
+              ${studentBarHtml}
+            </header>
+            <div class="page-body">${bodyHtml}</div>
+            <footer class="page-footer">
+              <span>头正 · 身直 · 臂开 · 足安 &nbsp;|&nbsp; 先描红，再临摹</span>
+              <span>第 ${idx + 1} 页 / 共 ${pages.length} 页</span>
+            </footer>
+          </article>`;
+      })
+      .join('');
+
+    els.pagesContainer.innerHTML = pagesHtml;
+    applyPreviewZoom();
+  }
+
+  function applyPreviewZoom() {
+    const scale = state.zoom / 100;
+    els.previewScaleWrap.style.transform = `scale(${scale})`;
+    requestAnimationFrame(() => {
+      const rawHeight = els.pagesContainer.offsetHeight;
+      els.previewScaleWrap.style.height = `${Math.ceil(rawHeight * scale)}px`;
+    });
+  }
+
+  // ==================== 控件同步与事件绑定 ====================
+  function setSegmentedActive(container, value) {
+    container.querySelectorAll('[data-value]').forEach((btn) => {
+      btn.classList.toggle('active', String(btn.dataset.value) === String(value));
+    });
+  }
+
+  function syncControlsFromState() {
+    els.sheetTitle.value = state.sheetTitle;
+    setSegmentedActive(els.gridTypeGroup, state.gridType);
+    setSegmentedActive(els.gridColorGroup, state.gridColor);
+    setSegmentedActive(els.fontStyleGroup, state.fontStyle);
+    setSegmentedActive(els.colsGroup, state.cols);
+    setSegmentedActive(els.customModeGroup, state.customMode);
+
+    const maxTrace = state.cols - 1;
+    els.traceCount.max = String(maxTrace);
+    if (state.traceCount > maxTrace) state.traceCount = maxTrace;
+    els.traceCount.value = String(state.traceCount);
+    els.traceCountVal.textContent = `${state.traceCount} 格`;
+
+    els.traceOpacity.value = String(state.traceOpacity);
+    els.traceOpacityVal.textContent = `${state.traceOpacity}%`;
+
+    els.showPinyin.checked = state.showPinyin;
+    els.showMeta.checked = state.showMeta;
+    els.showOrder.checked = state.showOrder;
+    els.showWords.checked = state.showWords;
+    els.showLessonHeader.checked = state.showLessonHeader;
+    els.showStudentBar.checked = state.showStudentBar;
+
+    els.customInput.value = state.customText;
+    els.customDedupe.checked = state.customDedupe;
+
+    els.zoomRange.value = String(state.zoom);
+    els.zoomValue.textContent = `${state.zoom}%`;
+  }
+
+  function bindSegmented(container, key, transform = (v) => v, onAfter) {
+    container.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-value]');
+      if (!btn) return;
+      state[key] = transform(btn.dataset.value);
+      setSegmentedActive(container, btn.dataset.value);
+      if (onAfter) onAfter();
+      saveState();
+      renderPages();
+    });
+  }
+
+  function bindEvents() {
+    els.tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        els.tabBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        els.tabPanels.forEach((panel) => {
+          panel.classList.toggle('active', panel.id === `tab-${target}`);
+        });
+      });
+    });
+
+    els.lessonSearch.addEventListener('input', () => {
+      renderCurriculumTree(els.lessonSearch.value);
+    });
+
+    els.selectAllHanziBtn.addEventListener('click', () => {
+      state.selectedKeys = new Set(ALL_HANZI_KEYS);
+      saveState();
+      renderCurriculumTree(els.lessonSearch.value);
+      renderPages();
+    });
+
+    els.selectAllPinyinBtn.addEventListener('click', () => {
+      state.selectedKeys = new Set(ALL_PINYIN_KEYS);
+      saveState();
+      renderCurriculumTree(els.lessonSearch.value);
+      renderPages();
+    });
+
+    els.selectAllBtn.addEventListener('click', () => {
+      state.selectedKeys = new Set(ALL_KEYS);
+      saveState();
+      renderCurriculumTree(els.lessonSearch.value);
+      renderPages();
+    });
+
+    els.clearAllBtn.addEventListener('click', () => {
+      state.selectedKeys = new Set();
+      saveState();
+      renderCurriculumTree(els.lessonSearch.value);
+      renderPages();
+    });
+
+    bindSegmented(els.customModeGroup, 'customMode');
+
+    els.customInput.addEventListener('input', () => {
+      state.customText = els.customInput.value;
+      saveState();
+      renderPages();
+    });
+
+    els.customDedupe.addEventListener('change', () => {
+      state.customDedupe = els.customDedupe.checked;
+      saveState();
+      renderPages();
+    });
+
+    document.querySelectorAll('.chip-btn[data-insert]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        els.customInput.value = btn.dataset.insert;
+        state.customText = btn.dataset.insert;
+        saveState();
+        renderPages();
+      });
+    });
+
+    els.clearCustomBtn.addEventListener('click', () => {
+      els.customInput.value = '';
+      state.customText = '';
+      saveState();
+      renderPages();
+    });
+
+    els.sheetTitle.addEventListener('input', () => {
+      state.sheetTitle = els.sheetTitle.value;
+      saveState();
+      renderPages();
+    });
+
+    bindSegmented(els.gridTypeGroup, 'gridType');
+    bindSegmented(els.gridColorGroup, 'gridColor');
+    bindSegmented(els.fontStyleGroup, 'fontStyle');
+    bindSegmented(els.colsGroup, 'cols', Number, () => {
+      const maxTrace = state.cols - 1;
+      els.traceCount.max = String(maxTrace);
+      if (state.traceCount > maxTrace) {
+        state.traceCount = maxTrace;
+        els.traceCount.value = String(maxTrace);
+        els.traceCountVal.textContent = `${maxTrace} 格`;
+      }
+    });
+
+    els.traceCount.addEventListener('input', () => {
+      state.traceCount = Number(els.traceCount.value);
+      els.traceCountVal.textContent = `${state.traceCount} 格`;
+      saveState();
+      renderPages();
+    });
+
+    els.traceOpacity.addEventListener('input', () => {
+      state.traceOpacity = Number(els.traceOpacity.value);
+      els.traceOpacityVal.textContent = `${state.traceOpacity}%`;
+      saveState();
+      renderPages();
+    });
+
+    const toggleMap = [
+      ['showPinyin', els.showPinyin],
+      ['showMeta', els.showMeta],
+      ['showOrder', els.showOrder],
+      ['showWords', els.showWords],
+      ['showLessonHeader', els.showLessonHeader],
+      ['showStudentBar', els.showStudentBar]
+    ];
+
+    toggleMap.forEach(([key, inputEl]) => {
+      inputEl.addEventListener('change', () => {
+        state[key] = inputEl.checked;
+        saveState();
+        renderPages();
+      });
+    });
+
+    els.resetSettingsBtn.addEventListener('click', () => {
+      const keepSelected = state.selectedKeys;
+      const keepCustom = state.customText;
+      state = {
+        ...DEFAULT_SETTINGS,
+        selectedKeys: keepSelected,
+        customText: keepCustom
+      };
+      syncControlsFromState();
+      saveState();
+      renderPages();
+    });
+
+    els.zoomRange.addEventListener('input', () => {
+      state.zoom = Number(els.zoomRange.value);
+      els.zoomValue.textContent = `${state.zoom}%`;
+      saveState();
+      applyPreviewZoom();
+    });
+
+    els.printBtn.addEventListener('click', () => {
+      window.print();
+    });
+  }
+
+  // 初始化
+  syncControlsFromState();
+  renderCurriculumTree();
+  bindEvents();
+  renderPages();
+})();

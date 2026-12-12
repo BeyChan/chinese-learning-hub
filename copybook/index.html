@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>青禾同步习字帖 · 一年级语文上册</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部工具栏（打印时隐藏） -->
+    <header class="topbar no-print">
+      <div class="brand">
+        <div class="brand-seal" aria-hidden="true">禾</div>
+        <div class="brand-text">
+          <h1>青禾同步习字帖</h1>
+          <p>2024新版统编一年级语文上册 · 1–8单元（汉语拼音 + 写字表）</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <div class="stat-pill" id="statSummary">已选 17 字 · 共 2 页 A4</div>
+        <div class="zoom-control" title="调整预览缩放比例（不影响A4打印实际尺寸）">
+          <label for="zoomRange">预览</label>
+          <input type="range" id="zoomRange" min="55" max="110" step="5" value="85" />
+          <span id="zoomValue">85%</span>
+        </div>
+        <button type="button" class="btn-primary" id="printBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          打印 / 导出 PDF
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 左侧控制台（打印时隐藏） -->
+      <aside class="sidebar no-print" aria-label="字帖设置面板">
+        <nav class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="curriculum" role="tab" aria-selected="true">同步选字</button>
+          <button type="button" class="tab-btn" data-tab="custom" role="tab" aria-selected="false">自定义字词</button>
+          <button type="button" class="tab-btn" data-tab="layout" role="tab" aria-selected="false">版式设置</button>
+        </nav>
+
+        <!-- Tab 1: 同步选字 -->
+        <section class="tab-panel active" id="tab-curriculum">
+          <div class="panel-actions">
+            <div class="search-box">
+              <input type="search" id="lessonSearch" placeholder="搜索课文或汉字，如：秋天、火…" />
+            </div>
+            <div class="quick-btns">
+              <button type="button" class="btn-ghost" id="selectAllHanziBtn">全册汉字</button>
+              <button type="button" class="btn-ghost" id="selectAllPinyinBtn">全册拼音</button>
+              <button type="button" class="btn-ghost" id="selectAllBtn">全册全选</button>
+              <button type="button" class="btn-ghost" id="clearAllBtn">清空</button>
+            </div>
+          </div>
+
+          <div class="curriculum-tree" id="curriculumTree"></div>
+        </section>
+
+        <!-- Tab 2: 自定义字词 -->
+        <section class="tab-panel" id="tab-custom">
+          <div class="control-group">
+            <label class="group-label" for="customMode">自定义字词使用方式</label>
+            <div class="segmented" id="customModeGroup">
+              <button type="button" class="seg-btn active" data-value="append">追加到同步字后</button>
+              <button type="button" class="seg-btn" data-value="only">仅练自定义字</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="group-label" for="customInput">输入要练习的汉字（支持姓名、错字、补充字）</label>
+            <textarea id="customInput" rows="5" placeholder="例如：六七九门卫&#10;或者输入孩子姓名、听写错字，系统会自动过滤标点与空格。"></textarea>
+            <p class="helper-text">内置 100 字词库中的字会自动补全拼音、部首与笔顺；其他汉字也会生成规范田字格描红。</p>
+          </div>
+
+          <div class="control-group inline-toggle">
+            <label for="customDedupe">自动去除重复汉字</label>
+            <input type="checkbox" id="customDedupe" checked />
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">快捷示例</span>
+            <div class="chip-row">
+              <button type="button" class="chip-btn" data-insert="一二三四五六七八九十">数字一到十</button>
+              <button type="button" class="chip-btn" data-insert="火里果鸟我长比衣竹牙出回">易错笔顺高频字</button>
+              <button type="button" class="chip-btn" data-insert="天上白云山水田禾">自然景物</button>
+              <button type="button" class="chip-btn" id="clearCustomBtn">清空输入</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: 版式设置 -->
+        <section class="tab-panel" id="tab-layout">
+          <div class="control-group">
+            <label class="group-label" for="sheetTitle">字帖页眉标题</label>
+            <input type="text" id="sheetTitle" value="一年级语文上册同步字帖" maxlength="32" />
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">字格样式</span>
+            <div class="segmented" id="gridTypeGroup">
+              <button type="button" class="seg-btn active" data-value="tian">田字格</button>
+              <button type="button" class="seg-btn" data-value="mi">米字格</button>
+              <button type="button" class="seg-btn" data-value="hui">回宫格</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">格线颜色</span>
+            <div class="color-swatches" id="gridColorGroup">
+              <button type="button" class="swatch active" data-value="#C84B31" title="经典朱红">
+                <span class="swatch-dot" style="background:#C84B31"></span>朱红
+              </button>
+              <button type="button" class="swatch" data-value="#2E7D5B" title="护眼松绿">
+                <span class="swatch-dot" style="background:#2E7D5B"></span>松绿
+              </button>
+              <button type="button" class="swatch" data-value="#6B7280" title="素雅墨灰">
+                <span class="swatch-dot" style="background:#6B7280"></span>墨灰
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">范字与描红风格</span>
+            <div class="segmented" id="fontStyleGroup">
+              <button type="button" class="seg-btn active" data-value="solid">楷体实心描红</button>
+              <button type="button" class="seg-btn" data-value="hollow">双钩空心描红</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">每行格数（字格大小）</span>
+            <div class="segmented" id="colsGroup">
+              <button type="button" class="seg-btn" data-value="8">8格 · 大字</button>
+              <button type="button" class="seg-btn active" data-value="10">10格 · 标准</button>
+              <button type="button" class="seg-btn" data-value="12">12格 · 紧凑</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-header">
+              <label class="group-label" for="traceCount">每行描红格数（不含首格范字）</label>
+              <span class="slider-val" id="traceCountVal">4 格</span>
+            </div>
+            <input type="range" id="traceCount" min="0" max="9" step="1" value="4" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-header">
+              <label class="group-label" for="traceOpacity">描红深浅浓度</label>
+              <span class="slider-val" id="traceOpacityVal">30%</span>
+            </div>
+            <input type="range" id="traceOpacity" min="15" max="55" step="5" value="30" />
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control-group">
+            <span class="group-label">辅助学习信息</span>
+            <div class="toggle-list">
+              <label class="toggle-item">
+                <span>拼音四线三格</span>
+                <input type="checkbox" id="showPinyin" checked />
+              </label>
+              <label class="toggle-item">
+                <span>部首、笔画与结构</span>
+                <input type="checkbox" id="showMeta" checked />
+              </label>
+              <label class="toggle-item">
+                <span>规范笔顺名称</span>
+                <input type="checkbox" id="showOrder" checked />
+              </label>
+              <label class="toggle-item">
+                <span>常用组词参考</span>
+                <input type="checkbox" id="showWords" checked />
+              </label>
+              <label class="toggle-item">
+                <span>按课文显示小节标题</span>
+                <input type="checkbox" id="showLessonHeader" checked />
+              </label>
+              <label class="toggle-item">
+                <span>页眉班级/姓名/评价栏</span>
+                <input type="checkbox" id="showStudentBar" checked />
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <button type="button" class="btn-ghost full-width" id="resetSettingsBtn">恢复默认版式</button>
+          </div>
+        </section>
+
+        <div class="sidebar-footer">
+          打印提示：田字格采用矢量线条绘制，在打印弹窗中选择 <strong>A4 纵向</strong>、<strong>无边距或默认缩放 100%</strong> 即可清晰导出 PDF 或直接打印。
+        </div>
+      </aside>
+
+      <!-- 右侧 A4 纸张预览画布 -->
+      <main class="preview-canvas" id="previewCanvas" aria-label="A4字帖实时预览">
+        <div class="preview-scale-wrap" id="previewScaleWrap">
+          <div class="pages-container" id="pagesContainer"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
