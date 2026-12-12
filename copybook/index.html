@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>北云同步习字帖 · 一年级语文上册</title>
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <title>北云同步习字帖 · 小学 1–6 年级语文</title>
+  <link rel="stylesheet" href="styles.css?v=9" />
   <script>
     (function () {
       function applyCopybookTheme(t) {
@@ -26,7 +26,7 @@
         <div class="brand-seal" aria-hidden="true">云</div>
         <div class="brand-text">
           <h1>北云同步习字帖</h1>
-          <p>2024新版统编一年级语文上册 · 1–8单元（汉语拼音 + 写字表）</p>
+          <p>统编小学 1–6 年级（一年级全册拼音写字表 + 1下至6年级高频易错字）</p>
         </div>
       </div>
 
@@ -51,11 +51,74 @@
     <div class="workspace">
       <!-- 左侧控制台（打印时隐藏） -->
       <aside class="sidebar no-print" aria-label="字帖设置面板">
-        <nav class="tab-bar" role="tablist">
+        <!-- 分层三模式切换：低段单字 / 高段词语默写 / 古诗文整篇临摹 -->
+        <div class="mode-switcher" id="sheetModeGroup" role="tablist" aria-label="练字模式">
+          <button type="button" class="mode-btn active" data-sheet-mode="char" role="tab">单字描红</button>
+          <button type="button" class="mode-btn" data-sheet-mode="words" role="tab">词语默写</button>
+          <button type="button" class="mode-btn" data-sheet-mode="poetry" role="tab">古诗文临摹</button>
+        </div>
+
+        <nav class="tab-bar" id="charSubTabs" role="tablist">
           <button type="button" class="tab-btn active" data-tab="curriculum" role="tab" aria-selected="true">同步选字</button>
           <button type="button" class="tab-btn" data-tab="custom" role="tab" aria-selected="false">自定义字词</button>
           <button type="button" class="tab-btn" data-tab="layout" role="tab" aria-selected="false">版式设置</button>
         </nav>
+
+        <!-- 高段模式二：看拼音写词语练字/默写卷面板 -->
+        <section class="mode-panel" id="panel-words" hidden>
+          <div class="control-group">
+            <span class="group-label">练习形态</span>
+            <div class="segmented" id="wordStyleGroup">
+              <button type="button" class="seg-btn active" data-value="blank">空白默写卷</button>
+              <button type="button" class="seg-btn" data-value="trace">浅灰描红版</button>
+            </div>
+          </div>
+
+          <div class="control-group inline-toggle">
+            <label for="wordShowAnswers">页脚附参考答案（便于自查批改）</label>
+            <input type="checkbox" id="wordShowAnswers" checked />
+          </div>
+
+          <div class="panel-actions" style="padding:0 0 10px;">
+            <div class="quick-btns">
+              <button type="button" class="btn-ghost" id="selectGradeWordsBtn">选本年级</button>
+              <button type="button" class="btn-ghost" id="clearWordsBtn">清空已选</button>
+            </div>
+          </div>
+
+          <div class="curriculum-tree" id="wordTree"></div>
+
+          <div class="control-group" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle);">
+            <label class="group-label" for="customWordsInput">追加自定义听写词（每行一组：词语 拼音）</label>
+            <textarea id="customWordsInput" rows="3" placeholder="例如：&#10;春暖花开 chūn nuǎn huā kāi&#10;一碧千里 yí bì qiān lǐ"></textarea>
+          </div>
+        </section>
+
+        <!-- 高段模式三：古诗文整篇硬笔临摹/默写纸面板 -->
+        <section class="mode-panel" id="panel-poetry" hidden>
+          <div class="control-group">
+            <span class="group-label">临摹与默写难度</span>
+            <div class="segmented" id="poetryStyleGroup">
+              <button type="button" class="seg-btn active" data-value="trace">整篇描红</button>
+              <button type="button" class="seg-btn" data-value="cloze">首字挖空</button>
+              <button type="button" class="seg-btn" data-value="blank">空白默写</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="segmented" id="poetryKindGroup">
+              <button type="button" class="seg-btn active" data-value="all">全部 (128)</button>
+              <button type="button" class="seg-btn" data-value="poem">古诗词</button>
+              <button type="button" class="seg-btn" data-value="classical">小古文</button>
+            </div>
+          </div>
+
+          <div class="search-box" style="margin-bottom:8px;">
+            <input type="search" id="poetrySearch" placeholder="搜古诗名、作者或小古文，如：静夜思、司马光…" />
+          </div>
+
+          <div class="poetry-picker-list" id="poetryList"></div>
+        </section>
 
         <!-- Tab 1: 同步选字 -->
         <section class="tab-panel active" id="tab-curriculum">
@@ -221,7 +284,17 @@
     </div>
   </div>
 
+  <script src="../shared/core.js?v=3"></script>
+  <script src="../data/poems.js?v=9"></script>
+  <script src="../data/poems_lower.js?v=9"></script>
+  <script src="../data/poems_upper.js?v=9"></script>
+  <script src="../data/classical_texts.js?v=1"></script>
+  <script src="../data/unit_map.js?v=1"></script>
   <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="data_words.js?v=2"></script>
+  <script src="data_grades.js?v=3"></script>
+  <script src="render_words.js?v=4"></script>
+  <script src="render_poetry.js?v=2"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

@@ -107,6 +107,12 @@
     if (!Array.isArray(p.checkinDates)) {
       p.checkinDates = p.lastCheckinDate ? [p.lastCheckinDate] : [];
     }
+    if (p.term !== 1 && p.term !== 2 && p.term !== 0) {
+      p.term = Number(p.grade) === 0 ? 0 : (window.BeiyunCore ? window.BeiyunCore.getDefaultTerm() : 1);
+    }
+    if (typeof p.activeUnit !== "number" || p.activeUnit < 0 || p.activeUnit > 8) {
+      p.activeUnit = 0;
+    }
     if (!Array.isArray(p.mistakes)) p.mistakes = [];
     if (!p.checkedTasks || typeof p.checkedTasks !== "object") p.checkedTasks = {};
     return p;
@@ -245,6 +251,21 @@
     return Number(activeChild().grade || 0);
   }
 
+  function currentTerm() {
+    const g = currentGrade();
+    if (g === 0) return 0;
+    const t = Number(activeChild().term);
+    return (t === 1 || t === 2) ? t : Core.getDefaultTerm();
+  }
+
+  function currentUnit() {
+    return Number(activeChild().activeUnit || 0);
+  }
+
+  function currentGradeTermLabel() {
+    return Core.formatGradeTerm(currentGrade(), currentTerm());
+  }
+
   function todayStr() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -257,17 +278,28 @@
     return itemGrades === g;
   }
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function matchItem(item, { ignoreUnit = false } = {}) {
+    return Core.matchCurriculum(item, {
+      grade: currentGrade(),
+      term: currentTerm(),
+      unit: ignoreUnit ? 0 : currentUnit()
+    });
   }
 
-  function formatRichText(str) {
-    return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, '<strong class="q-em">$1</strong>');
+  function emptyUnitHtml(label) {
+    const u = currentUnit();
+    return `
+      <div class="card-surface" style="text-align:center;padding:32px 20px;">
+        <p style="margin:0 0 12px;font-size:15px;color:var(--ink-2);">
+          「${escapeHtml(currentGradeTermLabel())}${u ? ` · 第${u}单元` : ""}」当前暂无专属${label}内容。
+        </p>
+        ${u ? `<button type="button" class="btn-primary" data-select-unit="0">查看本册全部单元</button>` : ""}
+      </div>
+    `;
   }
+
+  const Core = window.BeiyunCore;
+  const { escapeHtml, formatRichText, THEME_KEY, THEME_MODES } = Core;
 
   let toastTimer = null;
   function hideToast() {
@@ -417,7 +449,7 @@
     avatar.textContent = hasProfiles ? (child.name || "孩").slice(0, 1) : "+";
     avatar.style.background = hasProfiles ? (child.color || "#1B5E4E") : "#12352C";
     document.getElementById("activeChildName").textContent = hasProfiles ? child.name : "设置孩子档案";
-    document.getElementById("activeChildGrade").textContent = hasProfiles ? (GRADE_NAMES[child.grade] || "全部年级") : "点击添加";
+    document.getElementById("activeChildGrade").textContent = hasProfiles ? Core.formatGradeTerm(child.grade, child.term) : "点击添加";
 
     const badge = document.getElementById("mistakeBadge");
     const mobileBadge = document.getElementById("mobileMistakeBadge");
@@ -448,7 +480,7 @@
         <button type="button" class="popover-child-btn ${isActive ? "active" : ""}" data-switch-child="${p.id}">
           <span class="child-avatar" style="background:${p.color || "#1B5E4E"}">${escapeHtml(p.name.slice(0, 1))}</span>
           <span class="popover-child-meta">
-            <strong>${escapeHtml(p.name)} · ${GRADE_NAMES[p.grade] || "全部年级"}</strong>
+            <strong>${escapeHtml(p.name)} · ${Core.formatGradeTerm(p.grade, p.term)}</strong>
             <span>打卡 ${p.streak || 0} 天 · 错题 ${p.mistakes.length} 道</span>
           </span>
           ${isActive ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#12352C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ""}
@@ -456,10 +488,18 @@
       `;
     }).join("") + `
       <div class="popover-quick-grade">
-        <span>切换${escapeHtml(cur.name)}年级</span>
-        <select id="popoverQuickGrade" aria-label="快捷切换当前孩子年级">
-          ${GRADE_NAMES.map((gn, idx) => `<option value="${idx}" ${idx === cur.grade ? "selected" : ""}>${gn}</option>`).join("")}
-        </select>
+        <span style="white-space:nowrap;">学段</span>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <select id="popoverQuickGrade" aria-label="快捷切换当前孩子年级">
+            ${GRADE_NAMES.map((gn, idx) => `<option value="${idx}" ${idx === cur.grade ? "selected" : ""}>${gn}</option>`).join("")}
+          </select>
+          ${cur.grade !== 0 ? `
+            <select id="popoverQuickTerm" aria-label="快捷切换当前孩子学期">
+              <option value="1" ${cur.term === 1 ? "selected" : ""}>上学期</option>
+              <option value="2" ${cur.term === 2 ? "selected" : ""}>下学期</option>
+            </select>
+          ` : ""}
+        </div>
       </div>
     `;
 
@@ -475,6 +515,20 @@
       quickGradeSel.addEventListener("click", (e) => e.stopPropagation());
       quickGradeSel.addEventListener("change", () => {
         cur.grade = Number(quickGradeSel.value);
+        if (cur.grade === 0) cur.term = 0;
+        else if (cur.term !== 1 && cur.term !== 2) cur.term = Core.getDefaultTerm();
+        cur.activeUnit = 0;
+        saveState();
+        switchChild(cur.id);
+      });
+    }
+
+    const quickTermSel = document.getElementById("popoverQuickTerm");
+    if (quickTermSel) {
+      quickTermSel.addEventListener("click", (e) => e.stopPropagation());
+      quickTermSel.addEventListener("change", () => {
+        cur.term = Number(quickTermSel.value);
+        cur.activeUnit = 0;
         saveState();
         switchChild(cur.id);
       });
@@ -514,7 +568,7 @@
     saveState();
     updateHeader();
     renderCurrentView();
-    showToast(`已切换至「${activeChild().name}（${GRADE_NAMES[g]}）」的学习档案`);
+    showToast(`已切换至「${activeChild().name}（${currentGradeTermLabel()}）」的学习档案`);
   }
 
   function renderChildModal() {
@@ -534,6 +588,12 @@
               <select class="profile-grade-select" data-edit-grade="${p.id}" aria-label="切换孩子年级">
                 ${GRADE_NAMES.map((gn, idx) => `<option value="${idx}" ${idx === p.grade ? "selected" : ""}>${gn}</option>`).join("")}
               </select>
+              ${p.grade !== 0 ? `
+                <select class="profile-grade-select" data-edit-term="${p.id}" aria-label="切换孩子学期">
+                  <option value="1" ${p.term === 1 ? "selected" : ""}>上学期</option>
+                  <option value="2" ${p.term === 2 ? "selected" : ""}>下学期</option>
+                </select>
+              ` : ""}
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
               ${isCurrent ? `<span class="meta-line" style="color:var(--pine);font-weight:600;">当前学习中</span>` : `<button type="button" class="btn-quiet" style="padding:5px 10px;font-size:12.5px;" data-use-child="${p.id}">切换</button>`}
@@ -571,12 +631,33 @@
         const target = state.profiles.find((p) => p.id === sel.dataset.editGrade);
         if (target) {
           target.grade = Number(sel.value);
+          if (target.grade === 0) target.term = 0;
+          else if (target.term !== 1 && target.term !== 2) target.term = Core.getDefaultTerm();
+          target.activeUnit = 0;
           saveState();
           if (target.id === state.activeChildId) {
             switchChild(target.id);
           } else {
             updateHeader();
-            showToast(`已将「${target.name}」切换为${GRADE_NAMES[target.grade]}`);
+            showToast(`已将「${target.name}」切换为${Core.formatGradeTerm(target.grade, target.term)}`);
+          }
+          renderChildModal();
+        }
+      });
+    });
+
+    list.querySelectorAll("[data-edit-term]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const target = state.profiles.find((p) => p.id === sel.dataset.editTerm);
+        if (target) {
+          target.term = Number(sel.value);
+          target.activeUnit = 0;
+          saveState();
+          if (target.id === state.activeChildId) {
+            switchChild(target.id);
+          } else {
+            updateHeader();
+            showToast(`已将「${target.name}」切换为${Core.formatGradeTerm(target.grade, target.term)}`);
           }
           renderChildModal();
         }
@@ -645,22 +726,7 @@
   }
 
   function bindSwipePager(el, onPrev, onNext) {
-    if (!el) return;
-    let sx = 0, sy = 0;
-    el.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1) return;
-      sx = e.touches[0].clientX;
-      sy = e.touches[0].clientY;
-    }, { passive: true });
-    el.addEventListener("touchend", (e) => {
-      if (!e.changedTouches.length) return;
-      const dx = e.changedTouches[0].clientX - sx;
-      const dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) >= 68 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-        if (dx > 0) onPrev();
-        else onNext();
-      }
-    }, { passive: true });
+    Core.bindSwipe(el, onPrev, onNext, 68);
   }
 
   function setView(viewName, subTab) {
@@ -678,6 +744,9 @@
     state.view = viewName;
     if (viewName === "practice") state.practiceScreen = "lobby";
     if (viewName === "foundations" && subTab !== "poems") state.activePoemId = null;
+    if (viewName !== "practice" && window.BeiyunDictation) {
+      window.BeiyunDictation.stop();
+    }
     if (subTab) {
       if (viewName === "foundations") state.foundationTab = subTab;
       if (viewName === "reading") state.readingTab = subTab;
@@ -707,8 +776,9 @@
 
   /* ==================== 1. 课桌总览（深翠主视觉 + 今日一题 + 一键直达） ==================== */
   function pickMiniQuiz() {
-    const pool = DATA.quizzes.filter((q) => matchGrade(q.grade));
-    const list = pool.length ? pool : DATA.quizzes;
+    const choiceOnly = DATA.quizzes.filter((q) => !q.type || q.type === "choice");
+    const pool = choiceOnly.filter((q) => matchGrade(q.grade));
+    const list = pool.length ? pool : choiceOnly;
     let q = list.find((item) => item.id === miniQuizState.quizId);
     if (!q) {
       q = list[0];
@@ -807,9 +877,7 @@
                 ${doneCount === tasks.length ? "今日已全部完成" : `已完成 ${doneCount} / ${tasks.length}`}
               </span>
             </div>
-            <div class="task-progress-track" role="progressbar" aria-valuenow="${Math.round((doneCount / tasks.length) * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="今日学习任务完成进度">
-              <div class="task-progress-fill ${doneCount === tasks.length ? "complete" : ""}" style="width:${Math.round((doneCount / tasks.length) * 100)}%"></div>
-            </div>
+            ${UI.progressBar({ done: doneCount, total: tasks.length, label: "今日学习任务完成进度" })}
             <div class="task-list">
               ${tasks.map((t, idx) => {
                 const tKey = `${todayKey}_${gNum}_${idx}`;
@@ -930,7 +998,7 @@
                 </div>
                 <div>
                   <strong>北云同步习字帖</strong>
-                  <span>一年级写字表与自定义 A4 描红打印</span>
+                  <span>1–6 年级分单元描红、词语默写与古诗临摹</span>
                 </div>
               </button>
             </div>
@@ -1075,9 +1143,9 @@
         </div>
       `;
     } else if (tab === "words") {
-      const polys = DATA.foundations.polyphones.filter((x) => matchGrade(x.grades));
-      const confs = DATA.foundations.confusables.filter((x) => matchGrade(x.grades));
-      const idioms = DATA.foundations.idioms.filter((x) => matchGrade(x.grades));
+      const polys = DATA.foundations.polyphones.filter((x) => matchItem(x));
+      const confs = DATA.foundations.confusables.filter((x) => matchItem(x));
+      const idioms = DATA.foundations.idioms.filter((x) => matchItem(x));
 
       bodyHtml = `
         <div class="controls-bar">
@@ -1135,11 +1203,34 @@
             </article>
           `).join("")}
         </div>
+
+        ${(() => {
+          const accs = (DATA.foundations.dailyAccumulation || []).filter((x) => matchGrade(x.grades));
+          if (!accs.length) return "";
+          return `
+            <h2>语文园地 · 日积月累与名著常识</h2>
+            <div class="cards-two-col">
+              ${accs.map((cat) => `
+                <article class="info-card">
+                  <strong style="display:block;font-size:16.5px;color:var(--pine);margin-bottom:10px;">${cat.category}</strong>
+                  ${cat.items.map((it) => `
+                    <div style="padding:7px 0;border-top:1px dashed var(--rule);">
+                      <div style="font-size:14.5px;font-weight:600;color:var(--ink);">${it.text}</div>
+                      <div class="meta-line" style="margin-top:2px;">${it.note}</div>
+                    </div>
+                  `).join("")}
+                </article>
+              `).join("")}
+            </div>
+          `;
+        })()}
       `;
     } else if (tab === "grammar") {
       const rhet = DATA.foundations.rhetoric.filter((x) => matchGrade(x.grades));
       const errs = DATA.foundations.grammarErrors.filter((x) => matchGrade(x.grades));
       const conjs = DATA.foundations.conjunctions;
+      const transforms = (DATA.foundations.sentenceTransforms || []).filter((x) => matchGrade(x.grades));
+      const puncts = (DATA.foundations.punctuations || []).filter((x) => matchGrade(x.grades));
 
       bodyHtml = `
         <h2>修辞手法与答题作用（${rhet.length} 种）</h2>
@@ -1158,12 +1249,44 @@
           `).join("") || `<p class="section-sub">一年级以说完整话为主，二年级起将陆续学习比喻、拟人等修辞手法。</p>`}
         </div>
 
+        ${transforms.length ? `
+          <h2>必考句式转换专项（${transforms.length} 类）</h2>
+          <div class="cards-two-col">
+            ${transforms.map((t) => `
+              <article class="info-card">
+                <div class="card-head" style="margin-bottom:8px;">
+                  <strong style="font-size:17px;color:var(--pine);">${t.name}</strong>
+                  <span class="meta-line">${t.grades[0]}–${t.grades[t.grades.length - 1]}年级</span>
+                </div>
+                <p style="margin:0 0 8px;font-size:13.5px;color:var(--ink-2);">${t.rule}</p>
+                <p style="margin:0 0 5px;font-size:13.5px;color:var(--red-ink);">原句：${t.before}</p>
+                <p style="margin:0 0 7px;font-size:13.5px;color:var(--pine);font-weight:600;">改后：${t.after}</p>
+                <div class="meta-line">避坑：${t.pitfall}</div>
+              </article>
+            `).join("")}
+          </div>
+        ` : ""}
+
+        ${puncts.length ? `
+          <h2>易错标点符号专项（${puncts.length} 种）</h2>
+          <div class="cards-two-col">
+            ${puncts.map((p) => `
+              <article class="info-card">
+                <strong style="font-size:17px;color:var(--pine);">${p.mark}</strong>
+                <p style="margin:8px 0 6px;font-size:13.5px;">${p.uses}</p>
+                <p class="meta-line" style="margin:0 0 6px;">例句：${p.example}</p>
+                <p class="meta-line" style="margin:0;color:var(--red-pen);">易错坑点：${p.pitfall}</p>
+              </article>
+            `).join("")}
+          </div>
+        ` : ""}
+
         <h2>病句修改常见病因（${errs.length} 类）</h2>
         <div class="cards-two-col">
           ${errs.map((e) => `
             <article class="info-card">
               <strong style="font-size:17px;color:var(--red-pen);">${e.type}</strong>
-              <p style="margin:10px 0 6px;font-size:14px;color:#932B17;">原句：${e.wrong}</p>
+              <p style="margin:10px 0 6px;font-size:14px;color:var(--red-ink);">原句：${e.wrong}</p>
               <p style="margin:0 0 8px;font-size:14px;color:var(--pine);">修改：${e.right}</p>
               <div class="meta-line">技巧：${e.method}</div>
             </article>
@@ -1183,8 +1306,7 @@
       `;
     } else if (tab === "poems") {
       const child = activeChild();
-      const gradePoems = DATA.poems.filter((p) => matchGrade(p.grade));
-      const basePoems = (state.showAllGradesContent || gradePoems.length === 0) ? DATA.poems : gradePoems;
+      const basePoems = state.showAllGradesContent ? DATA.poems : DATA.poems.filter((p) => matchItem(p));
       const masteredCount = basePoems.filter((p) => child.masteredPoems.includes(p.id)).length;
 
       if (state.activePoemId) {
@@ -1303,9 +1425,7 @@
           <div>
             <h2 style="margin:0 0 4px;font-family:var(--font-serif);font-size:21px;">必背古诗词 · 轻目录墙</h2>
             <div class="meta-line">已背熟 <strong>${masteredCount}</strong> / ${basePoems.length} 首（${basePoems.length ? Math.round((masteredCount / basePoems.length) * 100) : 0}%）· 点击任意诗名进入单首沉浸背诵</div>
-            <div class="poem-progress-track" role="progressbar" aria-valuenow="${basePoems.length ? Math.round((masteredCount / basePoems.length) * 100) : 0}" aria-valuemin="0" aria-valuemax="100" aria-label="必背古诗词掌握进度">
-              <div class="poem-progress-fill ${basePoems.length > 0 && masteredCount === basePoems.length ? "complete" : ""}" style="width:${basePoems.length ? Math.round((masteredCount / basePoems.length) * 100) : 0}%"></div>
-            </div>
+            ${UI.progressBar({ done: masteredCount, total: basePoems.length, label: "必背古诗词掌握进度", trackClass: "poem-progress-track", fillClass: "poem-progress-fill" })}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPoemsBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.poems.length}首)`}</button>` : ""}
@@ -1330,24 +1450,56 @@
                 <div class="poem-dir-preview">${p.lines[0].text}${p.lines[1] ? p.lines[1].text : ""}</div>
               </button>
             `;
-          }).join("") || `<p class="section-sub">当前筛选下暂无古诗，可切换「全部」查看。</p>`}
+          }).join("") || emptyUnitHtml("古诗词")}
         </div>
       `;
-    } else if (tab === "copybook") {
+    } else if (tab === "classical") {
+      const allClassical = DATA.classicalTexts || [];
+      const list = state.showAllGradesContent ? allClassical : allClassical.filter((c) => matchItem(c));
+      const showRhythm = Boolean(state.showClassicalRhythm);
+
       bodyHtml = `
-        <div class="controls-bar" style="margin-bottom:14px;">
-          <p class="section-sub" style="margin:0;">支持统编一年级上册拼音与写字表，也可自定义姓名或听写错字直接排版 A4 描红打印。</p>
-          <a class="btn-primary" href="./copybook/index.html" target="_blank" rel="noopener">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-              <polyline points="15 3 21 3 21 9"></polyline>
-              <line x1="10" y1="14" x2="21" y2="3"></line>
-            </svg>
-            全屏打开打印 A4
-          </a>
+        <div class="controls-bar">
+          <div class="meta-line">统编 3–6 年级必背必考小古文 · 当前显示 ${list.length} 篇</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllClassicalBtn">${state.showAllGradesContent ? `只看${currentGradeTermLabel()}` : `全部 14 篇小古文`}</button>` : ""}
+            <button type="button" class="btn-redpen ${showRhythm ? "active" : ""}" id="toggleRhythmBtn">
+              ${showRhythm ? "隐藏朗读停顿 (/)" : "显示朗读停顿 (/)"}
+            </button>
+          </div>
         </div>
+        ${list.length ? list.map((c) => `
+          <article class="classical-card">
+            <div class="card-head" style="margin-bottom:6px;">
+              <div>
+                <strong style="font-family:var(--font-serif);font-size:21px;color:var(--pine);">${c.title}</strong>
+                <span class="meta-line" style="margin-left:8px;">${c.source} · 第${c.unit || 1}单元</span>
+              </div>
+              <button type="button" class="btn-quiet" style="padding:5px 12px;font-size:12.5px;" data-speak-key="ct-${c.id}" data-speak-text="${escapeHtml(c.title + '。' + c.text)}">
+                ${SPEAKER_SVG}
+                <span>语音朗读</span>
+              </button>
+            </div>
+            <div class="classical-body">${showRhythm ? escapeHtml(c.rhythm) : escapeHtml(c.text)}</div>
+            <div class="meta-line" style="font-weight:600;color:var(--ink-2);">重点字词注释：</div>
+            <div class="gloss-grid">
+              ${c.gloss.map((g) => `<span class="gloss-chip"><strong>${escapeHtml(g.word)}</strong><span>${escapeHtml(g.meaning)}</span></span>`).join("")}
+            </div>
+            <p style="margin:0 0 8px;font-size:14.5px;"><strong>白话译文：</strong>${escapeHtml(c.translation)}</p>
+            <p style="margin:0 0 8px;font-size:14px;color:var(--pine);"><strong>道理启示：</strong>${escapeHtml(c.moral)}</p>
+            <div class="parent-callout" style="margin-top:8px;"><strong>考试必考点：</strong>${escapeHtml(c.examTip)}</div>
+          </article>
+        `).join("") : emptyUnitHtml("小古文")}
+      `;
+    } else if (tab === "lexicon") {
+      bodyHtml = `<div id="lexiconMount"></div>`;
+    } else if (tab === "copybook") {
+      const gCur = currentGrade();
+      const tCur = currentTerm();
+      const uCur = currentUnit();
+      bodyHtml = `
         <div class="copybook-stage">
-          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?v=5" loading="lazy"></iframe>
+          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?grade=${gCur}&term=${tCur}&unit=${uCur}&v=12" loading="lazy"></iframe>
         </div>
       `;
     }
@@ -1355,20 +1507,34 @@
     root.innerHTML = `
       ${UI.pageHeader({
         title: "基础知识库",
-        subtitle: `当前已按「${escapeHtml(activeChild().name)} · ${GRADE_NAMES[currentGrade()]}」筛选高频核心考点。`,
+        subtitle: `当前严格同步「${escapeHtml(activeChild().name)} · ${escapeHtml(currentGradeTermLabel())}」核心考点。`,
         showBack: true,
         rightHtml: `
           <div class="segmented-bar" role="tablist">
             <button type="button" class="seg-item ${tab === "pinyin" ? "active" : ""}" data-ftab="pinyin">拼音乐园</button>
             <button type="button" class="seg-item ${tab === "words" ? "active" : ""}" data-ftab="words">字词与多音字</button>
             <button type="button" class="seg-item ${tab === "grammar" ? "active" : ""}" data-ftab="grammar">修辞与病句</button>
+            <button type="button" class="seg-item ${tab === "lexicon" ? "active" : ""}" data-ftab="lexicon">词海查字</button>
             <button type="button" class="seg-item ${tab === "poems" ? "active" : ""}" data-ftab="poems">必背古诗词</button>
+            <button type="button" class="seg-item ${tab === "classical" ? "active" : ""}" data-ftab="classical">必考小古文</button>
             <button type="button" class="seg-item ${tab === "copybook" ? "active" : ""}" data-ftab="copybook">同步习字帖</button>
           </div>
         `
       })}
+      ${(tab !== "pinyin" && tab !== "lexicon") ? UI.unitBar({ activeUnit: currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
       ${bodyHtml}
     `;
+
+    const lexMount = document.getElementById("lexiconMount");
+    if (lexMount && window.BeiyunLexiconLab) {
+      window.BeiyunLexiconLab.render(lexMount, { grade: currentGrade() });
+    }
+
+    const allCBtn = document.getElementById("toggleAllClassicalBtn");
+    if (allCBtn) allCBtn.addEventListener("click", () => { state.showAllGradesContent = !state.showAllGradesContent; renderFoundations(); });
+
+    const rhythmBtn = document.getElementById("toggleRhythmBtn");
+    if (rhythmBtn) rhythmBtn.addEventListener("click", () => { state.showClassicalRhythm = !state.showClassicalRhythm; renderFoundations(); });
 
     const cbFrame = document.getElementById("copybookFrame");
     if (cbFrame) {
@@ -1465,8 +1631,10 @@
     const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
 
     if (tab === "passages") {
-      const gradePassages = DATA.readingPassages.filter((p) => matchGrade(p.grade));
-      const passages = (state.showAllGradesContent || gradePassages.length === 0) ? DATA.readingPassages : gradePassages;
+      const passages = state.showAllGradesContent ? DATA.readingPassages : DATA.readingPassages.filter((p) => matchItem(p));
+      if (passages.length === 0) {
+        bodyHtml = emptyUnitHtml("精读短文");
+      } else {
       const current = passages.find((p) => p.id === state.activePassageId) || passages[0];
       state.activePassageId = current.id;
       const fullPassageText = `${current.title}。${current.paragraphs.map((p) => p.sentences.map((s) => s.text).join("")).join("。")}`;
@@ -1478,17 +1646,15 @@
 
       bodyHtml = `
         <div class="controls-bar">
-          <div class="article-pager">
-            <button type="button" class="btn-quiet" id="prevPassageBtn" style="padding:7px 11px;" ${passages.length <= 1 ? "disabled" : ""}>上一篇</button>
-            <select class="article-select" id="passageSelect" aria-label="选择阅读篇目">
-              ${passages.map((p, idx) => `
-                <option value="${p.id}" ${p.id === current.id ? "selected" : ""}>
-                  ${idx + 1}/${passages.length} · 《${p.title}》(${p.grade}年级)
-                </option>
-              `).join("")}
-            </select>
-            <button type="button" class="btn-quiet" id="nextPassageBtn" style="padding:7px 11px;" ${passages.length <= 1 ? "disabled" : ""}>下一篇</button>
-          </div>
+          ${UI.articlePager({
+            prevId: "prevPassageBtn",
+            selectId: "passageSelect",
+            nextId: "nextPassageBtn",
+            ariaLabel: "选择阅读篇目",
+            items: passages,
+            activeId: current.id,
+            formatOption: (p, idx, len) => `${idx + 1}/${len} · 《${p.title}》(第${p.unit || 1}单元)`
+          })}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPassagesBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.readingPassages.length}篇)`}</button>` : ""}
             ${hasPinyin ? `<button type="button" class="btn-quiet" id="togglePassagePinyinBtn">${state.showPassagePinyin ? "隐藏拼音（练脱拐）" : "显示拼音辅助"}</button>` : ""}
@@ -1542,6 +1708,9 @@
           </div>
         </div>
       `;
+      }
+    } else if (tab === "noncont" || tab === "classics") {
+      bodyHtml = `<div id="readingExtMount"></div>`;
     } else {
       const formulas = DATA.readingFormulas.filter((f) => matchGrade(f.grades));
       bodyHtml = `
@@ -1570,12 +1739,21 @@
         rightHtml: `
           <div class="segmented-bar" role="tablist">
             <button type="button" class="seg-item ${tab === "passages" ? "active" : ""}" data-rtab="passages">互动精读真题</button>
+            <button type="button" class="seg-item ${tab === "noncont" ? "active" : ""}" data-rtab="noncont">非连续性文本</button>
+            <button type="button" class="seg-item ${tab === "classics" ? "active" : ""}" data-rtab="classics">快乐读书吧</button>
             <button type="button" class="seg-item ${tab === "formulas" ? "active" : ""}" data-rtab="formulas">10 大答题公式</button>
           </div>
         `
       })}
+      ${tab === "passages" ? UI.unitBar({ activeUnit: currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
       ${bodyHtml}
     `;
+
+    const rExtMount = document.getElementById("readingExtMount");
+    if (rExtMount && window.BeiyunReadingExt) {
+      if (tab === "noncont") window.BeiyunReadingExt.renderNonContinuous(rExtMount, { grade: currentGrade() });
+      else if (tab === "classics") window.BeiyunReadingExt.renderClassics(rExtMount, { grade: currentGrade(), showAll: state.showAllGradesContent });
+    }
 
     root.querySelectorAll("[data-rtab]").forEach((b) => {
       b.addEventListener("click", () => { stopSpeaking(); state.readingTab = b.dataset.rtab; renderReading(); });
@@ -1593,8 +1771,7 @@
     const prevPBtn = document.getElementById("prevPassageBtn");
     const nextPBtn = document.getElementById("nextPassageBtn");
     if (prevPBtn || nextPBtn) {
-      const gradePassages = DATA.readingPassages.filter((p) => matchGrade(p.grade));
-      const list = (state.showAllGradesContent || gradePassages.length === 0) ? DATA.readingPassages : gradePassages;
+      const list = state.showAllGradesContent ? DATA.readingPassages : DATA.readingPassages.filter((p) => matchItem(p));
       const curIdx = Math.max(0, list.findIndex((p) => p.id === state.activePassageId));
       if (prevPBtn) prevPBtn.addEventListener("click", () => { stopSpeaking(); state.activePassageId = list[(curIdx - 1 + list.length) % list.length].id; renderReading(); });
       if (nextPBtn) nextPBtn.addEventListener("click", () => { stopSpeaking(); state.activePassageId = list[(curIdx + 1) % list.length].id; renderReading(); });
@@ -1660,8 +1837,10 @@
     const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
 
     if (tab === "essays") {
-      const gradeEssays = DATA.modelEssays.filter((e) => matchGrade(e.grade));
-      const essays = (state.showAllGradesContent || gradeEssays.length === 0) ? DATA.modelEssays : gradeEssays;
+      const essays = state.showAllGradesContent ? DATA.modelEssays : DATA.modelEssays.filter((e) => matchItem(e));
+      if (essays.length === 0) {
+        bodyHtml = emptyUnitHtml("朱批范文");
+      } else {
       const currentEssay = essays.find((e) => e.id === state.activeEssayId) || essays[0];
       state.activeEssayId = currentEssay.id;
       const hasEssayPinyin = currentEssay.paragraphs.some((p) => p.pinyin);
@@ -1669,17 +1848,15 @@
 
       bodyHtml = `
         <div class="controls-bar">
-          <div class="article-pager">
-            <button type="button" class="btn-quiet" id="prevEssayBtn" style="padding:7px 11px;" ${essays.length <= 1 ? "disabled" : ""}>上一篇</button>
-            <select class="article-select" id="essaySelect" aria-label="选择范文篇目">
-              ${essays.map((e, idx) => `
-                <option value="${e.id}" ${e.id === currentEssay.id ? "selected" : ""}>
-                  ${idx + 1}/${essays.length} · 《${e.title}》(${e.grade}年级)
-                </option>
-              `).join("")}
-            </select>
-            <button type="button" class="btn-quiet" id="nextEssayBtn" style="padding:7px 11px;" ${essays.length <= 1 ? "disabled" : ""}>下一篇</button>
-          </div>
+          ${UI.articlePager({
+            prevId: "prevEssayBtn",
+            selectId: "essaySelect",
+            nextId: "nextEssayBtn",
+            ariaLabel: "选择范文篇目",
+            items: essays,
+            activeId: currentEssay.id,
+            formatOption: (e, idx, len) => `${idx + 1}/${len} · 《${e.title}》(第${e.unit || 1}单元)`
+          })}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllEssaysBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.modelEssays.length}篇)`}</button>` : ""}
             ${hasEssayPinyin ? `<button type="button" class="btn-quiet" id="toggleEssayPinyinBtn">${state.showPassagePinyin ? "隐藏拼音（练脱拐）" : "显示拼音辅助"}</button>` : ""}
@@ -1713,6 +1890,7 @@
           ${essays.length > 1 ? `<div class="swipe-hint">左右轻滑可切换上一篇 / 下一篇范文</div>` : ""}
         </article>
       `;
+      }
     } else if (tab === "methods") {
       const methods = DATA.writingMethods.filter((m) => matchGrade(m.grades));
       bodyHtml = methods.map((m) => `
@@ -1794,6 +1972,8 @@
           </div>
         </div>
       `;
+    } else if (tab === "picture" || tab === "applied") {
+      bodyHtml = `<div id="writingExtMount"></div>`;
     }
 
     root.innerHTML = `
@@ -1804,14 +1984,29 @@
         rightHtml: `
           <div class="segmented-bar" role="tablist">
             <button type="button" class="seg-item ${tab === "essays" ? "active" : ""}" data-wtab="essays">朱批范文</button>
+            <button type="button" class="seg-item ${tab === "picture" ? "active" : ""}" data-wtab="picture">看图写话</button>
+            <button type="button" class="seg-item ${tab === "applied" ? "active" : ""}" data-wtab="applied">应用文与口语</button>
             <button type="button" class="seg-item ${tab === "methods" ? "active" : ""}" data-wtab="methods">分级技法</button>
             <button type="button" class="seg-item ${tab === "materials" ? "active" : ""}" data-wtab="materials">好词好句</button>
             <button type="button" class="seg-item ${tab === "outline" ? "active" : ""}" data-wtab="outline">提纲生成</button>
           </div>
         `
       })}
+      ${tab === "essays" ? UI.unitBar({ activeUnit: currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
       ${bodyHtml}
     `;
+
+    const wExtMount = document.getElementById("writingExtMount");
+    if (wExtMount && window.BeiyunWritingExt) {
+      if (tab === "picture") {
+        window.BeiyunWritingExt.renderPictureWriting(wExtMount, {
+          onSpeak: (text) => toggleSpeak(text, "pw-speak"),
+          onCopy: (text) => copyText(text, "已复制看图写话成品")
+        });
+      } else if (tab === "applied") {
+        window.BeiyunWritingExt.renderAppliedAndOral(wExtMount, { grade: currentGrade() });
+      }
+    }
 
     root.querySelectorAll("[data-wtab]").forEach((b) => {
       b.addEventListener("click", () => { stopSpeaking(); state.writingTab = b.dataset.wtab; renderWriting(); });
@@ -1832,8 +2027,7 @@
     const prevEBtn = document.getElementById("prevEssayBtn");
     const nextEBtn = document.getElementById("nextEssayBtn");
     if (prevEBtn || nextEBtn) {
-      const gradeEssays = DATA.modelEssays.filter((e) => matchGrade(e.grade));
-      const list = (state.showAllGradesContent || gradeEssays.length === 0) ? DATA.modelEssays : gradeEssays;
+      const list = state.showAllGradesContent ? DATA.modelEssays : DATA.modelEssays.filter((e) => matchItem(e));
       const curIdx = Math.max(0, list.findIndex((e) => e.id === state.activeEssayId));
       if (prevEBtn) prevEBtn.addEventListener("click", () => { stopSpeaking(); state.activeEssayId = list[(curIdx - 1 + list.length) % list.length].id; renderWriting(); });
       if (nextEBtn) nextEBtn.addEventListener("click", () => { stopSpeaking(); state.activeEssayId = list[(curIdx + 1) % list.length].id; renderWriting(); });
@@ -1970,11 +2164,18 @@
     renderPractice();
   }
 
-  function startQuizMode(mode) {
+  function startQuizMode(mode, typeFilter) {
     stopBlitzTimers();
+    if (window.BeiyunDictation) window.BeiyunDictation.stop();
     const child = activeChild();
-    const gradePool = DATA.quizzes.filter((q) => matchGrade(q.grade));
-    const basePool = gradePool.length >= 5 ? gradePool : DATA.quizzes;
+    const Engine = window.BeiyunQuizEngine;
+    const filterType = typeFilter || "all";
+    const matchType = (q) => filterType === "all" || ((q.type || "choice") === filterType);
+
+    const typedAll = DATA.quizzes.filter(matchType);
+    const gradePool = typedAll.filter((q) => matchGrade(q.grade));
+    const minGradeCount = filterType === "all" ? 4 : 1;
+    const basePool = gradePool.length >= minGradeCount ? gradePool : (typedAll.length ? typedAll : DATA.quizzes);
 
     let list = [];
     if (mode === "mistakes") {
@@ -1986,18 +2187,23 @@
     } else if (mode === "poetry") {
       list = buildPoetryQuestions();
     } else if (mode === "blitz") {
-      list = shuffleArr(basePool).concat(shuffleArr(DATA.quizzes));
+      const blitzChoices = DATA.quizzes.filter((q) => !q.type || q.type === "choice");
+      const blitzGrade = blitzChoices.filter((q) => matchGrade(q.grade));
+      const blitzBase = blitzGrade.length >= 5 ? blitzGrade : blitzChoices;
+      list = shuffleArr(blitzBase).concat(shuffleArr(blitzChoices));
     } else {
-      list = shuffleArr(basePool).slice(0, 5);
+      list = shuffleArr(basePool).slice(0, Math.min(5, basePool.length));
     }
 
     state.practiceTab = "quiz";
     state.practiceScreen = "playing";
     quizSession = {
       mode,
+      typeFilter: filterType,
       list,
       index: 0,
       selected: null,
+      qState: Engine ? Engine.createQuestionState(list[0]) : null,
       correctCount: 0,
       answeredCount: 0,
       hearts: 3,
@@ -2066,14 +2272,24 @@
           </div>
         </section>
 
-        <!-- 三大趣味闯关模式 -->
+        <!-- 专项题型直通车 -->
+        <div class="practice-type-strip" aria-label="按题型专项闯关">
+          <span class="meta-line" style="font-weight:600;color:var(--ink-2);">按题型专项练：</span>
+          <button type="button" class="practice-type-pill" data-start-type="all">综合闯关（4 题型）</button>
+          <button type="button" class="practice-type-pill" data-start-type="match">连线配对</button>
+          <button type="button" class="practice-type-pill" data-start-type="order">句子排序</button>
+          <button type="button" class="practice-type-pill" data-start-type="fill">点选填空/默写</button>
+          <button type="button" class="practice-type-pill" data-start-type="choice">高频单选</button>
+        </div>
+
+        <!-- 四大趣味闯关与听写模式 -->
         <div class="mode-grid">
           <article class="mode-card">
             <div class="tile-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
             </div>
             <h3>经典闯关（3 颗红心）</h3>
-            <p>每局 5 道年级精选好题，答对连击加分、答错扣 1 颗心，3 分钟轻松通关赢 3 星！</p>
+            <p>每局 5 道年级精选好题（含单选、连线、排序、填空），答对连击加分赢 3 星！</p>
             <button type="button" class="btn-primary" data-start-mode="classic">开始经典闯关</button>
           </article>
 
@@ -2091,8 +2307,17 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
             </div>
             <h3>古诗名句对对碰</h3>
-            <p>从 32 首课标必背古诗随机出上句选下句，轻松玩出扎实古诗词默写功底！</p>
+            <p>从 114 首课标必背古诗随机出上句选下句，轻松玩出扎实古诗词默写功底！</p>
             <button type="button" class="btn-primary" data-start-mode="poetry">挑战古诗接龙</button>
+          </article>
+
+          <article class="mode-card">
+            <div class="tile-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+            </div>
+            <h3>智能听写 & 看拼音写词</h3>
+            <p>自动语音报听写 + 看拼音写词语在线自测，覆盖 1–6 年级 360+ 必考词与成语！</p>
+            <button type="button" class="btn-primary" data-open-dictation="1">进入听写工坊</button>
           </article>
         </div>
 
@@ -2197,9 +2422,19 @@
         `;
       } else {
         const q = quizSession.list[quizSession.index % quizSession.list.length];
-        const answered = quizSession.selected !== null;
+        const Engine = window.BeiyunQuizEngine;
+        if (Engine && !quizSession.qState) {
+          quizSession.qState = Engine.createQuestionState(q);
+        }
+        const qState = quizSession.qState;
+        const answered = qState ? qState.submitted : (quizSession.selected !== null);
+        const isCorrect = qState ? qState.isCorrect : (quizSession.selected === q.answer);
         const isBlitz = quizSession.mode === "blitz";
         const isClassic = quizSession.mode === "classic";
+        const bodyMarkup = Engine
+          ? Engine.renderQuestionBody(q, qState)
+          : `<p class="exam-question">${formatRichText(q.question)}</p>`;
+
         bodyHtml = `
           <div class="exam-sheet">
             <div class="game-hud">
@@ -2213,23 +2448,13 @@
                 <span class="meta-line" style="color:var(--pine);font-weight:700;">+${quizSession.earnedStars} 星</span>
               </div>
             </div>
-            <p class="exam-question">${formatRichText(q.question)}</p>
-            <div class="exam-options">
-              ${q.options.map((opt, idx) => {
-                let cls = "exam-opt";
-                if (answered) {
-                  if (idx === q.answer) cls += " correct";
-                  else if (idx === quizSession.selected) cls += " wrong";
-                }
-                return `<button type="button" class="${cls}" data-opt="${idx}" ${answered ? "disabled" : ""}>${String.fromCharCode(65 + idx)}. ${opt}</button>`;
-              }).join("")}
-            </div>
+            <div id="quizInteractiveBody">${bodyMarkup}</div>
             ${answered && !isBlitz ? `
               <div class="exam-explain">
-                <strong style="color:${quizSession.selected === q.answer ? "var(--pine)" : "var(--red-pen)"};">
-                  ${quizSession.selected === q.answer ? (quizSession.combo >= 3 ? `太棒了！${quizSession.combo} 连击加分：` : "回答正确：") : "答错了（已收入错题本）："}
+                <strong style="color:${isCorrect ? "var(--pine)" : "var(--red-pen)"};">
+                  ${isCorrect ? (quizSession.combo >= 3 ? `太棒了！${quizSession.combo} 连击加分：` : "回答正确：") : "答错了（已收入错题本）："}
                 </strong>
-                ${q.explanation}
+                ${escapeHtml(q.explanation || "")}
               </div>
               <div style="margin-top:18px;text-align:right;">
                 <button type="button" class="btn-primary" id="nextQuizBtn">
@@ -2240,7 +2465,14 @@
           </div>
         `;
       }
+    } else if (tab === "dictation") {
+      bodyHtml = `<div id="dictationMount"></div>`;
+    } else if (tab === "paper") {
+      bodyHtml = `<div id="p2PaperMount"></div>`;
+    } else if (tab === "report") {
+      bodyHtml = `<div id="p2ReportMount"></div>`;
     } else {
+      const Engine = window.BeiyunQuizEngine;
       const mistakeList = DATA.quizzes.filter((q) => child.mistakes.includes(q.id));
       bodyHtml = mistakeList.length === 0
         ? `
@@ -2263,8 +2495,8 @@
                   <button type="button" class="btn-quiet" style="padding:4px 10px;font-size:12px;" data-remove-m="${q.id}">标记已掌握</button>
                 </div>
                 <p style="margin:0 0 8px;font-weight:600;font-size:15px;">${formatRichText(q.question)}</p>
-                <p style="margin:0 0 6px;font-size:14px;color:var(--pine);font-weight:600;">正确答案：${q.options[q.answer]}</p>
-                <div class="meta-line">${q.explanation}</div>
+                <p style="margin:0 0 6px;font-size:14px;color:var(--pine);font-weight:600;">正确答案：${escapeHtml(Engine ? Engine.formatCorrectAnswer(q) : ((q.options && q.options[q.answer]) || ""))}</p>
+                <div class="meta-line">${escapeHtml(q.explanation || "")}</div>
               </article>
             `).join("")}
           </div>
@@ -2292,6 +2524,9 @@
               </button>
               <div class="segmented-bar" role="tablist">
                 <button type="button" class="seg-item ${tab === "quiz" ? "active" : ""}" data-ptab="quiz">闯关大厅</button>
+                <button type="button" class="seg-item ${tab === "dictation" ? "active" : ""}" data-ptab="dictation">智能听写</button>
+                <button type="button" class="seg-item ${tab === "paper" ? "active" : ""}" data-ptab="paper">组卷打印</button>
+                <button type="button" class="seg-item ${tab === "report" ? "active" : ""}" data-ptab="report">学情诊断</button>
                 <button type="button" class="seg-item ${tab === "mistakes" ? "active" : ""}" data-ptab="mistakes">错题本 (${child.mistakes.length})</button>
               </div>
             </div>
@@ -2316,6 +2551,7 @@
     root.querySelectorAll("[data-ptab]").forEach((b) => {
       b.addEventListener("click", () => {
         stopBlitzTimers();
+        if (window.BeiyunDictation) window.BeiyunDictation.stop();
         state.practiceTab = b.dataset.ptab;
         if (state.practiceTab === "quiz") state.practiceScreen = "lobby";
         renderPractice();
@@ -2325,6 +2561,48 @@
     root.querySelectorAll("[data-start-mode]").forEach((btn) => {
       btn.addEventListener("click", () => startQuizMode(btn.dataset.startMode));
     });
+
+    root.querySelectorAll("[data-start-type]").forEach((btn) => {
+      btn.addEventListener("click", () => startQuizMode("classic", btn.dataset.startType));
+    });
+
+    root.querySelectorAll("[data-open-dictation]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.practiceTab = "dictation";
+        renderPractice();
+      });
+    });
+
+    const dictMount = document.getElementById("dictationMount");
+    if (dictMount && window.BeiyunDictation) {
+      window.BeiyunDictation.render(dictMount, {
+        grade: currentGrade(),
+        showToast,
+        onJumpCopybook: () => setView("foundations", "copybook"),
+        onRewardStars: (stars, reason) => {
+          child.stars += stars;
+          saveState();
+          updateHeader();
+          playSound("win");
+          showToast(`${reason}，奖励 +${stars} 学霸星！`);
+        }
+      });
+    }
+
+    const paperMount = document.getElementById("p2PaperMount");
+    if (paperMount && window.BeiyunP2Tools) {
+      window.BeiyunP2Tools.renderPaperGenerator(paperMount, { grade: currentGrade(), child });
+    }
+
+    const reportMount = document.getElementById("p2ReportMount");
+    if (reportMount && window.BeiyunP2Tools) {
+      window.BeiyunP2Tools.renderAnalytics(reportMount, {
+        child,
+        onRetryMistakes: () => startQuizMode("mistakes"),
+        onGoDictation: () => { state.practiceTab = "dictation"; renderPractice(); },
+        onGoPaper: () => { state.practiceTab = "paper"; renderPractice(); }
+      });
+    }
 
     const boardManage = document.getElementById("boardManageBtn");
     if (boardManage) {
@@ -2343,44 +2621,49 @@
       });
     }
 
-    root.querySelectorAll("[data-opt]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.opt);
-        const q = quizSession.list[quizSession.index % quizSession.list.length];
-        quizSession.selected = idx;
-        quizSession.answeredCount += 1;
+    const interactiveBody = document.getElementById("quizInteractiveBody");
+    if (interactiveBody && window.BeiyunQuizEngine && isPlaying && !quizSession.finished) {
+      const q = quizSession.list[quizSession.index % quizSession.list.length];
+      window.BeiyunQuizEngine.bindQuestionEvents(interactiveBody, q, quizSession.qState, {
+        onMutate: () => renderPractice(),
+        onSubmit: (isCorrect) => {
+          quizSession.selected = isCorrect ? 1 : 0;
+          quizSession.answeredCount += 1;
 
-        if (idx === q.answer) {
-          quizSession.correctCount += 1;
-          quizSession.combo += 1;
-          if (quizSession.combo > quizSession.maxCombo) quizSession.maxCombo = quizSession.combo;
-          quizSession.earnedStars += 10 + (quizSession.combo >= 3 ? 5 : 0);
-          playSound("correct");
-          if (!q.isGenerated && child.mistakes.includes(q.id)) {
-            child.mistakes = child.mistakes.filter((id) => id !== q.id);
+          if (isCorrect) {
+            quizSession.correctCount += 1;
+            quizSession.combo += 1;
+            if (quizSession.combo > quizSession.maxCombo) quizSession.maxCombo = quizSession.combo;
+            quizSession.earnedStars += 10 + (quizSession.combo >= 3 ? 5 : 0);
+            playSound("correct");
+            if (!q.isGenerated && child.mistakes.includes(q.id)) {
+              child.mistakes = child.mistakes.filter((id) => id !== q.id);
+            }
+          } else {
+            quizSession.combo = 0;
+            if (quizSession.mode === "classic") quizSession.hearts = Math.max(0, quizSession.hearts - 1);
+            playSound("wrong");
+            if (!q.isGenerated && !child.mistakes.includes(q.id)) {
+              child.mistakes.push(q.id);
+            }
           }
-        } else {
-          quizSession.combo = 0;
-          if (quizSession.mode === "classic") quizSession.hearts = Math.max(0, quizSession.hearts - 1);
-          playSound("wrong");
-          if (!q.isGenerated && !child.mistakes.includes(q.id)) {
-            child.mistakes.push(q.id);
-          }
-        }
-        saveState();
-        updateHeader();
-        renderPractice();
+          saveState();
+          updateHeader();
+          renderPractice();
 
-        if (quizSession.mode === "blitz") {
-          blitzAdvanceTimer = setTimeout(() => {
-            if (quizSession.finished) return;
-            quizSession.index += 1;
-            quizSession.selected = null;
-            renderPractice();
-          }, 550);
+          if (quizSession.mode === "blitz") {
+            blitzAdvanceTimer = setTimeout(() => {
+              if (quizSession.finished) return;
+              quizSession.index += 1;
+              quizSession.selected = null;
+              const nextQ = quizSession.list[quizSession.index % quizSession.list.length];
+              quizSession.qState = window.BeiyunQuizEngine.createQuestionState(nextQ);
+              renderPractice();
+            }, 550);
+          }
         }
       });
-    });
+    }
 
     const nextBtn = document.getElementById("nextQuizBtn");
     if (nextBtn) {
@@ -2390,13 +2673,15 @@
         } else {
           quizSession.index += 1;
           quizSession.selected = null;
+          const nextQ = quizSession.list[quizSession.index % quizSession.list.length];
+          quizSession.qState = window.BeiyunQuizEngine ? window.BeiyunQuizEngine.createQuestionState(nextQ) : null;
           renderPractice();
         }
       });
     }
 
     const replayBtn = document.getElementById("replayModeBtn");
-    if (replayBtn) replayBtn.addEventListener("click", () => startQuizMode(quizSession.mode));
+    if (replayBtn) replayBtn.addEventListener("click", () => startQuizMode(quizSession.mode, quizSession.typeFilter));
 
     const backLobby = document.getElementById("backLobbyBtn");
     if (backLobby) backLobby.addEventListener("click", () => { state.practiceScreen = "lobby"; renderPractice(); });
@@ -2497,6 +2782,13 @@
         const score = rankMatch(p.char, readingText, k);
         if (score > 0) {
           results.push({ score, title: `多音字：${p.char}`, meta: p.tip, action: () => setView("foundations", "words") });
+        }
+      });
+
+      (DATA.classicalTexts || []).forEach((c) => {
+        const score = rankMatch(c.title, `${c.source} ${c.text} ${c.moral}`, k);
+        if (score > 0) {
+          results.push({ score: score + 5, title: `小古文：《${c.title}》`, meta: c.source, action: () => setView("foundations", "classical") });
         }
       });
 
@@ -2601,6 +2893,41 @@
     const modal = document.getElementById("childModal");
     const obModal = document.getElementById("onboardingModal");
 
+    const exportBtn = document.getElementById("exportBackupBtn");
+    const importBtn = document.getElementById("importBackupBtn");
+    const importInput = document.getElementById("importBackupInput");
+    if (exportBtn && window.BeiyunP2Tools) {
+      exportBtn.addEventListener("click", () => {
+        window.BeiyunP2Tools.exportBackup(state);
+        showToast("已导出多孩学习档案 JSON 备份");
+      });
+    }
+    if (importBtn && importInput && window.BeiyunP2Tools) {
+      importBtn.addEventListener("click", () => importInput.click());
+      importInput.addEventListener("change", () => {
+        const file = importInput.files && importInput.files[0];
+        if (!file) return;
+        window.BeiyunP2Tools.importBackup(
+          file,
+          (data) => {
+            state.profiles = data.profiles;
+            state.activeChildId = data.activeChildId || (data.profiles[0] ? data.profiles[0].id : "");
+            if (data.theme) applyTheme(data.theme, false);
+            saveState();
+            updateHeader();
+            renderChildModal();
+            renderCurrentView();
+            showToast(`已成功恢复 ${data.profiles.length} 个孩子档案！`);
+            importInput.value = "";
+          },
+          (msg) => {
+            showToast(msg);
+            importInput.value = "";
+          }
+        );
+      });
+    }
+
     switcherBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (state.profiles.length === 0) {
@@ -2671,14 +2998,19 @@
       e.preventDefault();
       const nameInp = document.getElementById("newChildName");
       const gradeSel = document.getElementById("newChildGrade");
+      const termSel = document.getElementById("newChildTerm");
       const colorSel = document.getElementById("newChildColor");
       const name = nameInp.value.trim();
       if (!name) return;
+      const gVal = Number(gradeSel.value);
+      const tVal = gVal === 0 ? 0 : (termSel ? Number(termSel.value) : Core.getDefaultTerm());
 
       const newProfile = {
         id: `child_${Date.now()}`,
         name,
-        grade: Number(gradeSel.value),
+        grade: gVal,
+        term: tVal,
+        activeUnit: 0,
         color: colorSel.value,
         mistakes: [],
         streak: 0,
@@ -2693,38 +3025,9 @@
     });
   }
 
-  const THEME_KEY = "beiyun_theme_v1";
-  const THEME_MODES = [
-    {
-      id: "light",
-      label: "蔚蓝晴空",
-      metaColor: "#1B438A",
-      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`
-    },
-    {
-      id: "warm",
-      label: "暖纸护眼",
-      metaColor: "#E8DFCE",
-      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"></path></svg>`
-    },
-    {
-      id: "dark",
-      label: "静夜护眼",
-      metaColor: "#0F172A",
-      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`
-    }
-  ];
-
   function applyTheme(themeId, silent) {
-    const mode = THEME_MODES.find((m) => m.id === themeId) || THEME_MODES[0];
-    if (mode.id === "light") {
-      document.documentElement.removeAttribute("data-theme");
-    } else {
-      document.documentElement.setAttribute("data-theme", mode.id);
-    }
+    const mode = Core.applyThemeToDoc(themeId);
     try { localStorage.setItem(THEME_KEY, mode.id); } catch (_) {}
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute("content", mode.metaColor);
     const btn = document.getElementById("themeToggleBtn");
     if (btn) {
       btn.innerHTML = mode.icon;
@@ -2763,6 +3066,12 @@
         setFocusMode(false);
       }
     });
+    const allCBtn = document.getElementById("toggleAllClassicalBtn");
+    if (allCBtn) allCBtn.addEventListener("click", () => { state.showAllGradesContent = !state.showAllGradesContent; renderFoundations(); });
+
+    const rhythmBtn = document.getElementById("toggleRhythmBtn");
+    if (rhythmBtn) rhythmBtn.addEventListener("click", () => { state.showClassicalRhythm = !state.showClassicalRhythm; renderFoundations(); });
+
     const cbFrame = document.getElementById("copybookFrame");
     if (cbFrame) {
       cbFrame.addEventListener("load", () => {
@@ -2784,6 +3093,25 @@
 
     document.getElementById("contentArea").addEventListener("click", (e) => {
       if (e.target.closest("[data-go-back]")) goBackView();
+      const unitBtn = e.target.closest("[data-select-unit]");
+      if (unitBtn) {
+        const uVal = Number(unitBtn.dataset.selectUnit || 0);
+        const child = activeChild();
+        child.activeUnit = uVal;
+        saveState();
+        renderCurrentView();
+        const cbFrame = document.getElementById("copybookFrame");
+        if (cbFrame && cbFrame.contentWindow) {
+          try {
+            cbFrame.contentWindow.postMessage({
+              type: "beiyun-context",
+              grade: currentGrade(),
+              term: currentTerm(),
+              unit: uVal
+            }, "*");
+          } catch (_) {}
+        }
+      }
     });
 
     setupSearch();

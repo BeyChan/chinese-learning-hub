@@ -61,8 +61,119 @@
     zoom: 85
   };
 
+  const WORD_GROUPS = window.COPYBOOK_WORDS || [];
+  const WordsRenderer = window.CopybookWordsRenderer;
+  const PoetryRenderer = window.CopybookPoetryRenderer;
+  const ALL_POETRY_ITEMS = PoetryRenderer ? PoetryRenderer.buildCatalog() : [];
+
   let state = loadState();
   let collapsedUnits = new Set();
+  let activeGrade = 0;
+  let activeTerm = 0;
+  let activeUnit = 0;
+  let sheetMode = 'char'; // 'char' | 'words' | 'poetry'
+  let wordStyle = 'blank'; // 'blank' | 'trace'
+  let wordShowAnswers = true;
+  let selectedWordGroups = new Set(['w4-1', 'w4-2']);
+  let customWordsText = '';
+  let poetryStyle = 'trace'; // 'trace' | 'cloze' | 'blank'
+  let poetryKind = 'all'; // 'all' | 'poem' | 'classical'
+  let selectedPoetryId = ALL_POETRY_ITEMS[0] ? ALL_POETRY_ITEMS[0].id : '';
+
+  const GRADE_META = {
+    0: { title: '小学 1–6 年级同步习字帖', wordTitle: '小学语文看拼音写词语卷', badge: '统编新版 · 1–6年级' },
+    1: { title: '一年级语文同步习字帖', wordTitle: '一年级看拼音写词语卷', badge: '统编新版 · 一年级' },
+    2: { title: '二年级语文同步习字帖', wordTitle: '二年级看拼音写词语卷', badge: '统编新版 · 二年级' },
+    3: { title: '三年级语文同步习字帖', wordTitle: '三年级看拼音写词语卷', badge: '统编新版 · 三年级' },
+    4: { title: '四年级语文同步习字帖', wordTitle: '四年级看拼音写词语卷', badge: '统编新版 · 四年级' },
+    5: { title: '五年级语文同步习字帖', wordTitle: '五年级看拼音写词语卷', badge: '统编新版 · 五年级' },
+    6: { title: '六年级语文同步习字帖', wordTitle: '六年级看拼音写词语卷', badge: '统编新版 · 六年级' }
+  };
+
+  function getUnitGrade(unit) {
+    if (!unit) return 1;
+    if (unit.grade != null) return Number(unit.grade);
+    const m = /^g([1-6])/.exec(unit.id || '');
+    return m ? Number(m[1]) : 1;
+  }
+
+  function getUnitTerm(unit) {
+    if (!unit) return 0;
+    if (unit.term != null) return Number(unit.term);
+    if (unit.id === 'g1b') return 2;
+    if (/^u[1-8]$/.test(unit.id || '')) return 1;
+    return 0;
+  }
+
+  function getUnitNumber(unit) {
+    if (!unit) return 0;
+    if (unit.unit != null) return Number(unit.unit);
+    const m = /^u([1-8])$/.exec(unit.id || '');
+    return m ? Number(m[1]) : 0;
+  }
+
+  function getVisibleCharUnits() {
+    return CURRICULUM.filter((u) => {
+      if (activeGrade > 0 && getUnitGrade(u) !== activeGrade) return false;
+      if (activeGrade > 0 && (activeTerm === 1 || activeTerm === 2)) {
+        const ut = getUnitTerm(u);
+        if (ut !== 0 && ut !== activeTerm) return false;
+      }
+      if (activeUnit >= 1 && activeUnit <= 8) {
+        const un = getUnitNumber(u);
+        if (un !== 0 && un !== activeUnit) return false;
+      }
+      return true;
+    });
+  }
+
+  function applyGradePreset(gradeNum, shouldRender, termNum, unitNum) {
+    const g = Number(gradeNum) || 0;
+    activeGrade = g;
+    if (termNum !== undefined) activeTerm = Number(termNum) || 0;
+    if (unitNum !== undefined) activeUnit = Number(unitNum) || 0;
+
+    // 严格同步单字描红：只展示当前年级/学期/单元；整册视图默认先选中第 1 单元（约 12–16 字 / 2 页 A4），其余 2–8 单元随时可一键勾选
+    const visibleCharUnits = getVisibleCharUnits();
+    if (g >= 1 && g <= 6 && visibleCharUnits.length) {
+      const nextKeys = new Set();
+      if (g === 1 && activeTerm !== 2 && activeUnit === 0) {
+        getDefaultKeys().forEach((k) => nextKeys.add(k));
+      } else {
+        const initialUnits = activeUnit === 0 ? visibleCharUnits.slice(0, 1) : visibleCharUnits;
+        initialUnits.forEach((u) => u.lessons.forEach((l) => l.chars.forEach((c) => nextKeys.add(`${l.id}::${c.char}`))));
+      }
+      state.selectedKeys = nextKeys;
+      const gtLabel = window.BeiyunCore ? window.BeiyunCore.formatGradeTerm(g, activeTerm) : GRADE_META[g].title;
+      state.sheetTitle = `${gtLabel}${activeUnit ? `第${activeUnit}单元` : ''}同步习字帖`;
+      collapsedUnits = new Set(activeUnit === 0 ? visibleCharUnits.slice(1).map((u) => u.id) : []);
+    }
+
+    // 严格同步高段词语默写：只勾选当前年级 + 当前学期 + 当前单元（整册默认先勾选第一单元，避免一次渲染十几页）
+    const matchedGroups = WordsRenderer
+      ? WordsRenderer.filterGroups(WORD_GROUPS, activeGrade, activeTerm, activeUnit)
+      : WORD_GROUPS.filter((wg) => wg.grade === (g >= 1 ? g : 2));
+    const initWordGroups = (activeUnit === 0 && matchedGroups.length > 1) ? matchedGroups.slice(0, 1) : matchedGroups;
+    selectedWordGroups = new Set(initWordGroups.map((wg) => wg.id));
+
+    // 严格同步古诗文临摹：只选当前年级 + 学期 + 单元下的首篇
+    const matchedPoetries = PoetryRenderer
+      ? PoetryRenderer.filterCatalog(ALL_POETRY_ITEMS, { poetryKind, query: '', activeGrade, activeTerm, activeUnit })
+      : ALL_POETRY_ITEMS;
+    if (matchedPoetries.length) selectedPoetryId = matchedPoetries[0].id;
+
+    // 3–6 年级默认推荐「看拼音写词语」卷；1–2 年级默认「单字描红」
+    sheetMode = (g >= 3 && g <= 6) ? 'words' : 'char';
+
+    if (shouldRender) {
+      syncControlsFromState();
+      syncModeUI();
+      renderCurriculumTree(els.lessonSearch ? els.lessonSearch.value : '');
+      renderWordTree();
+      renderPoetryList();
+      renderActiveSheet();
+    }
+  }
 
   function loadState() {
     try {
@@ -144,7 +255,9 @@
     const q = filterText.trim().toLowerCase();
     const frag = document.createDocumentFragment();
 
-    CURRICULUM.forEach((unit) => {
+    const orderedUnits = getVisibleCharUnits();
+
+    orderedUnits.forEach((unit) => {
       const matchedLessons = unit.lessons.filter((lesson) => {
         if (!q) return true;
         if (
@@ -676,7 +789,7 @@
             <header class="page-header">
               <div class="page-title-block">
                 <h2 class="page-title">${titleText}</h2>
-                <span class="page-subtitle">统编新版 · 一上</span>
+                <span class="page-subtitle">${(GRADE_META[activeGrade] || GRADE_META[1]).badge}</span>
               </div>
               ${studentBarHtml}
             </header>
@@ -904,9 +1017,256 @@
     });
   }
 
-  // 初始化
+  // 共享 A4 页壳模板（单字描红 / 词语默写 / 古诗文临摹 3 模式统一复用）
+  function buildA4Page({ title, subtitle, scoreField, bodyStyle, bodyHtml, footerLeft, pageIndex, totalPages }) {
+    const studentBarHtml = state.showStudentBar
+      ? `<div class="student-bar">
+          <span class="student-field">班级<span class="field-line short"></span></span>
+          <span class="student-field">姓名<span class="field-line"></span></span>
+          <span class="student-field">日期<span class="field-line"></span></span>
+          ${scoreField
+            ? `<span class="student-field">${escapeHtml(scoreField)}<span class="field-line short"></span></span>`
+            : `<span class="student-field">评价<span class="stars">☆☆☆☆☆</span></span>`}
+        </div>`
+      : '';
+    return `
+      <article class="a4-page" aria-label="第 ${pageIndex + 1} 页">
+        <header class="page-header">
+          <div class="page-title-block">
+            <h2 class="page-title">${escapeHtml(title)}</h2>
+            <span class="page-subtitle">${escapeHtml(subtitle)}</span>
+          </div>
+          ${studentBarHtml}
+        </header>
+        <div class="page-body"${bodyStyle ? ` style="${bodyStyle}"` : ''}>${bodyHtml}</div>
+        <footer class="page-footer">
+          <span>${footerLeft}</span>
+          <span>第 ${pageIndex + 1} 页 / 共 ${totalPages} 页</span>
+        </footer>
+      </article>
+    `;
+  }
+
+  // ==================== 高段模式二/三委托渲染 ====================
+  function syncModeUI() {
+    const modeGroup = document.getElementById('sheetModeGroup');
+    const isGrade1Term1 = activeGrade === 1 && activeTerm !== 2;
+    const isLowerGrade = activeGrade === 1 || activeGrade === 2;
+
+    if (isGrade1Term1 && sheetMode !== 'char') sheetMode = 'char';
+    if (isLowerGrade && sheetMode === 'poetry') sheetMode = 'char';
+
+    if (modeGroup) {
+      modeGroup.style.display = isGrade1Term1 ? 'none' : '';
+      const wordsBtn = modeGroup.querySelector('[data-sheet-mode="words"]');
+      const poetryBtn = modeGroup.querySelector('[data-sheet-mode="poetry"]');
+      if (wordsBtn) wordsBtn.style.display = isGrade1Term1 ? 'none' : '';
+      if (poetryBtn) poetryBtn.style.display = isLowerGrade ? 'none' : '';
+      modeGroup.style.gridTemplateColumns = isLowerGrade ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)';
+    }
+
+    document.querySelectorAll('[data-sheet-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.sheetMode === sheetMode);
+    });
+    const charTabs = document.getElementById('charSubTabs');
+    const panelWords = document.getElementById('panel-words');
+    const panelPoetry = document.getElementById('panel-poetry');
+    if (charTabs) charTabs.style.display = sheetMode === 'char' ? '' : 'none';
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.style.display = sheetMode === 'char' ? '' : 'none';
+    });
+    if (panelWords) panelWords.hidden = sheetMode !== 'words';
+    if (panelPoetry) panelPoetry.hidden = sheetMode !== 'poetry';
+  }
+
+  function renderWordTree() {
+    if (!WordsRenderer) return;
+    WordsRenderer.renderTree(document.getElementById('wordTree'), {
+      groups: WORD_GROUPS,
+      activeGrade,
+      activeTerm,
+      activeUnit,
+      selectedGroups: selectedWordGroups,
+      onToggle(id, checked) {
+        if (checked) selectedWordGroups.add(id);
+        else selectedWordGroups.delete(id);
+        renderWordPages();
+      }
+    });
+  }
+
+  function renderWordPages() {
+    if (!WordsRenderer) return;
+    const baseMeta = GRADE_META[activeGrade] || GRADE_META[4];
+    const gtLabel = window.BeiyunCore ? window.BeiyunCore.formatGradeTerm(activeGrade, activeTerm) : baseMeta.badge;
+    const unitSuffix = activeUnit ? ` · 第${activeUnit}单元` : '';
+    const res = WordsRenderer.renderPages({
+      groups: WORD_GROUPS,
+      activeGrade,
+      activeTerm,
+      activeUnit,
+      selectedGroups: selectedWordGroups,
+      customWordsText,
+      wordStyle,
+      wordShowAnswers,
+      meta: { ...baseMeta, wordTitle: `${gtLabel}看拼音写词语卷${unitSuffix}` },
+      buildA4Page
+    });
+    els.statSummary.textContent = res.summary;
+    els.pagesContainer.innerHTML = res.html;
+    applyPreviewZoom();
+  }
+
+  function renderPoetryList() {
+    if (!PoetryRenderer) return;
+    const searchEl = document.getElementById('poetrySearch');
+    const filtered = PoetryRenderer.renderList(document.getElementById('poetryList'), {
+      catalog: ALL_POETRY_ITEMS,
+      poetryKind,
+      query: searchEl ? searchEl.value : '',
+      activeGrade,
+      activeTerm,
+      activeUnit,
+      selectedId: selectedPoetryId,
+      onPick(id) {
+        selectedPoetryId = id;
+        renderPoetryList();
+        renderPoetryPages();
+      }
+    }) || [];
+    if (filtered.length && !filtered.some((it) => it.id === selectedPoetryId)) {
+      selectedPoetryId = filtered[0].id;
+    }
+  }
+
+  function renderPoetryPages() {
+    if (!PoetryRenderer) return;
+    const res = PoetryRenderer.renderPages({
+      catalog: ALL_POETRY_ITEMS,
+      selectedId: selectedPoetryId,
+      poetryStyle,
+      buildA4Page
+    });
+    els.statSummary.textContent = res.summary;
+    els.pagesContainer.innerHTML = res.html;
+    applyPreviewZoom();
+  }
+
+  function renderActiveSheet() {
+    if (sheetMode === 'words') renderWordPages();
+    else if (sheetMode === 'poetry') renderPoetryPages();
+    else renderPages();
+  }
+
+  function bindModeEvents() {
+    document.querySelectorAll('[data-sheet-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sheetMode = btn.dataset.sheetMode;
+        syncModeUI();
+        renderActiveSheet();
+      });
+    });
+
+    const wordStyleGroup = document.getElementById('wordStyleGroup');
+    if (wordStyleGroup) {
+      wordStyleGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          wordStyleGroup.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          wordStyle = btn.dataset.value;
+          renderWordPages();
+        });
+      });
+    }
+
+    const ansChk = document.getElementById('wordShowAnswers');
+    if (ansChk) {
+      ansChk.addEventListener('change', () => {
+        wordShowAnswers = ansChk.checked;
+        renderWordPages();
+      });
+    }
+
+    const selGradeWords = document.getElementById('selectGradeWordsBtn');
+    if (selGradeWords) {
+      selGradeWords.addEventListener('click', () => {
+        const g = activeGrade >= 2 ? activeGrade : 3;
+        selectedWordGroups = new Set(WORD_GROUPS.filter((wg) => wg.grade === g).map((wg) => wg.id));
+        renderWordTree();
+        renderWordPages();
+      });
+    }
+
+    const clrWords = document.getElementById('clearWordsBtn');
+    if (clrWords) {
+      clrWords.addEventListener('click', () => {
+        selectedWordGroups.clear();
+        renderWordTree();
+        renderWordPages();
+      });
+    }
+
+    const cwInput = document.getElementById('customWordsInput');
+    if (cwInput) {
+      cwInput.addEventListener('input', () => {
+        customWordsText = cwInput.value;
+        renderWordPages();
+      });
+    }
+
+    const pStyleGroup = document.getElementById('poetryStyleGroup');
+    if (pStyleGroup) {
+      pStyleGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pStyleGroup.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          poetryStyle = btn.dataset.value;
+          renderPoetryPages();
+        });
+      });
+    }
+
+    const pKindGroup = document.getElementById('poetryKindGroup');
+    if (pKindGroup) {
+      pKindGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pKindGroup.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          poetryKind = btn.dataset.value;
+          renderPoetryList();
+        });
+      });
+    }
+
+    const pSearch = document.getElementById('poetrySearch');
+    if (pSearch) {
+      pSearch.addEventListener('input', () => renderPoetryList());
+    }
+  }
+
+  // 初始化：优先读取父页面传入的年级/上下册/单元参数并监听实时切换
+  const params = new URLSearchParams(window.location.search);
+  const urlGrade = Number(params.get('grade') || '0');
+  const urlTerm = Number(params.get('term') || '0');
+  const urlUnit = Number(params.get('unit') || '0');
+  if (urlGrade >= 1 && urlGrade <= 6) {
+    applyGradePreset(urlGrade, false, urlTerm, urlUnit);
+  }
+  window.addEventListener('message', (e) => {
+    if (!e.data) return;
+    if (e.data.type === 'beiyun-grade') {
+      applyGradePreset(e.data.grade, true);
+    } else if (e.data.type === 'beiyun-context') {
+      applyGradePreset(e.data.grade, true, e.data.term, e.data.unit);
+    }
+  });
+
   syncControlsFromState();
+  syncModeUI();
   renderCurriculumTree();
+  renderWordTree();
+  renderPoetryList();
   bindEvents();
-  renderPages();
+  bindModeEvents();
+  renderActiveSheet();
 })();
