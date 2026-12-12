@@ -4,7 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>北云同步习字帖 · 一年级语文上册</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=5" />
+  <script>
+    (function () {
+      function applyCopybookTheme(t) {
+        if (!t || t === "light") document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", t);
+      }
+      try { applyCopybookTheme(localStorage.getItem("beiyun_theme_v1")); } catch (_) {}
+      window.addEventListener("message", function (e) {
+        if (e.data && e.data.type === "beiyun-theme") applyCopybookTheme(e.data.theme);
+      });
+    })();
+  </script>
 </head>
 <body>
   <div class="app-shell">

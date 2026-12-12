@@ -104,6 +104,9 @@
     if (typeof p.clearedCount !== "number") p.clearedCount = 0;
     if (!Array.isArray(p.badges)) p.badges = [];
     if (!Array.isArray(p.masteredPoems)) p.masteredPoems = [];
+    if (!Array.isArray(p.checkinDates)) {
+      p.checkinDates = p.lastCheckinDate ? [p.lastCheckinDate] : [];
+    }
     if (!Array.isArray(p.mistakes)) p.mistakes = [];
     if (!p.checkedTasks || typeof p.checkedTasks !== "object") p.checkedTasks = {};
     return p;
@@ -625,16 +628,50 @@
     }
     child.streak = (child.streak || 0) + 1;
     child.lastCheckinDate = today;
+    if (!Array.isArray(child.checkinDates)) child.checkinDates = [];
+    if (!child.checkinDates.includes(today)) child.checkinDates.push(today);
     saveState();
     updateHeader();
     renderCurrentView();
+    launchConfetti();
     showToast(`${child.name}今日打卡成功！累计连续 ${child.streak} 天`);
   }
 
+  function setFocusMode(on) {
+    const enabled = Boolean(on);
+    document.body.classList.toggle("focus-mode", enabled);
+    const exitBtn = document.getElementById("exitFocusModeBtn");
+    if (exitBtn) exitBtn.hidden = !enabled;
+  }
+
+  function bindSwipePager(el, onPrev, onNext) {
+    if (!el) return;
+    let sx = 0, sy = 0;
+    el.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener("touchend", (e) => {
+      if (!e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) >= 68 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        if (dx > 0) onPrev();
+        else onNext();
+      }
+    }, { passive: true });
+  }
+
   function setView(viewName, subTab) {
+    if (viewName === "copybook") {
+      viewName = "foundations";
+      subTab = "copybook";
+    }
     stopSpeaking();
     stopBlitzTimers();
     hideToast();
+    setFocusMode(false);
     if (state.view && state.view !== viewName) {
       previousView = state.view;
     }
@@ -789,6 +826,35 @@
                 `;
               }).join("")}
             </div>
+            ${(() => {
+              const days = [];
+              const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
+              const datesSet = new Set(child.checkinDates || (child.lastCheckinDate ? [child.lastCheckinDate] : []));
+              for (let offset = 6; offset >= 0; offset--) {
+                const d = new Date();
+                d.setDate(d.getDate() - offset);
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                days.push({
+                  key,
+                  label: offset === 0 ? "今" : weekLabels[d.getDay()],
+                  checked: datesSet.has(key),
+                  isToday: offset === 0
+                });
+              }
+              return `
+                <div class="streak-week-strip" aria-label="近 7 天打卡记录">
+                  <span class="streak-week-label">近 7 天星轨</span>
+                  <div class="streak-dots">
+                    ${days.map((day) => `
+                      <div class="streak-day ${day.checked ? "checked" : ""} ${day.isToday ? "today" : ""}" title="${day.key}${day.checked ? " 已打卡" : ""}">
+                        <span class="streak-dot">${day.checked ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ""}</span>
+                        <span class="streak-day-name">${day.label}</span>
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              `;
+            })()}
           </section>
 
           <!-- 首页即时「今日一题」 -->
@@ -908,8 +974,17 @@
         child.checkedTasks[chk.dataset.tkey] = chk.checked;
         saveState();
         const allDone = tasks.every((_, idx) => child.checkedTasks[`${todayKey}_${gNum}_${idx}`]);
-        if (allDone) handleCheckin(true);
-        else renderHome();
+        if (allDone) {
+          if (child.lastCheckinDate === todayKey) {
+            launchConfetti();
+            showToast(`${child.name}今日 3 项学习任务全部达成！`);
+            renderHome();
+          } else {
+            handleCheckin(true);
+          }
+        } else {
+          renderHome();
+        }
       });
     });
 
@@ -1227,7 +1302,10 @@
         <div class="poem-hero-strip">
           <div>
             <h2 style="margin:0 0 4px;font-family:var(--font-serif);font-size:21px;">必背古诗词 · 轻目录墙</h2>
-            <div class="meta-line">已背熟 <strong>${masteredCount}</strong> / ${basePoems.length} 首 · 点击任意诗名进入单首沉浸背诵</div>
+            <div class="meta-line">已背熟 <strong>${masteredCount}</strong> / ${basePoems.length} 首（${basePoems.length ? Math.round((masteredCount / basePoems.length) * 100) : 0}%）· 点击任意诗名进入单首沉浸背诵</div>
+            <div class="poem-progress-track" role="progressbar" aria-valuenow="${basePoems.length ? Math.round((masteredCount / basePoems.length) * 100) : 0}" aria-valuemin="0" aria-valuemax="100" aria-label="必背古诗词掌握进度">
+              <div class="poem-progress-fill ${basePoems.length > 0 && masteredCount === basePoems.length ? "complete" : ""}" style="width:${basePoems.length ? Math.round((masteredCount / basePoems.length) * 100) : 0}%"></div>
+            </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPoemsBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.poems.length}首)`}</button>` : ""}
@@ -1255,6 +1333,23 @@
           }).join("") || `<p class="section-sub">当前筛选下暂无古诗，可切换「全部」查看。</p>`}
         </div>
       `;
+    } else if (tab === "copybook") {
+      bodyHtml = `
+        <div class="controls-bar" style="margin-bottom:14px;">
+          <p class="section-sub" style="margin:0;">支持统编一年级上册拼音与写字表，也可自定义姓名或听写错字直接排版 A4 描红打印。</p>
+          <a class="btn-primary" href="./copybook/index.html" target="_blank" rel="noopener">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            全屏打开打印 A4
+          </a>
+        </div>
+        <div class="copybook-stage">
+          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?v=5" loading="lazy"></iframe>
+        </div>
+      `;
     }
 
     root.innerHTML = `
@@ -1268,11 +1363,20 @@
             <button type="button" class="seg-item ${tab === "words" ? "active" : ""}" data-ftab="words">字词与多音字</button>
             <button type="button" class="seg-item ${tab === "grammar" ? "active" : ""}" data-ftab="grammar">修辞与病句</button>
             <button type="button" class="seg-item ${tab === "poems" ? "active" : ""}" data-ftab="poems">必背古诗词</button>
+            <button type="button" class="seg-item ${tab === "copybook" ? "active" : ""}" data-ftab="copybook">同步习字帖</button>
           </div>
         `
       })}
       ${bodyHtml}
     `;
+
+    const cbFrame = document.getElementById("copybookFrame");
+    if (cbFrame) {
+      cbFrame.addEventListener("load", () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "light";
+        try { cbFrame.contentWindow.postMessage({ type: "beiyun-theme", theme: cur }, "*"); } catch (_) {}
+      });
+    }
 
     root.querySelectorAll("[data-ftab]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -1389,6 +1493,7 @@
             ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPassagesBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.readingPassages.length}篇)`}</button>` : ""}
             ${hasPinyin ? `<button type="button" class="btn-quiet" id="togglePassagePinyinBtn">${state.showPassagePinyin ? "隐藏拼音（练脱拐）" : "显示拼音辅助"}</button>` : ""}
             <button type="button" class="btn-quiet" id="toggleReadSizeBtn">${state.largeReading ? "标准字号" : "大字护眼"}</button>
+            <button type="button" class="btn-quiet" id="toggleFocusModeBtn">专注阅读</button>
             <button type="button" class="btn-quiet" data-speak-key="read-${current.id}" data-speak-text="${escapeHtml(fullPassageText)}">
               ${SPEAKER_SVG}
               <span>语音朗读</span>
@@ -1413,6 +1518,7 @@
                 </p>
               </div>
             `).join("")}
+            ${passages.length > 1 ? `<div class="swipe-hint">左右轻滑可切换上一篇 / 下一篇</div>` : ""}
           </article>
 
           <div class="question-stack">
@@ -1492,7 +1598,17 @@
       const curIdx = Math.max(0, list.findIndex((p) => p.id === state.activePassageId));
       if (prevPBtn) prevPBtn.addEventListener("click", () => { stopSpeaking(); state.activePassageId = list[(curIdx - 1 + list.length) % list.length].id; renderReading(); });
       if (nextPBtn) nextPBtn.addEventListener("click", () => { stopSpeaking(); state.activePassageId = list[(curIdx + 1) % list.length].id; renderReading(); });
+      if (list.length > 1) {
+        bindSwipePager(
+          root.querySelector(".manuscript-paper"),
+          () => { stopSpeaking(); state.activePassageId = list[(curIdx - 1 + list.length) % list.length].id; renderReading(); showToast("已切换至上一篇"); },
+          () => { stopSpeaking(); state.activePassageId = list[(curIdx + 1) % list.length].id; renderReading(); showToast("已切换至下一篇"); }
+        );
+      }
     }
+
+    const focusBtn = document.getElementById("toggleFocusModeBtn");
+    if (focusBtn) focusBtn.addEventListener("click", () => { setFocusMode(true); showToast("已进入专注阅读模式，右上角或按 ESC 退出"); });
 
     const allPBtn = document.getElementById("toggleAllPassagesBtn");
     if (allPBtn) allPBtn.addEventListener("click", () => { state.showAllGradesContent = !state.showAllGradesContent; renderReading(); });
@@ -1567,6 +1683,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllEssaysBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.modelEssays.length}篇)`}</button>` : ""}
             ${hasEssayPinyin ? `<button type="button" class="btn-quiet" id="toggleEssayPinyinBtn">${state.showPassagePinyin ? "隐藏拼音（练脱拐）" : "显示拼音辅助"}</button>` : ""}
+            <button type="button" class="btn-quiet" id="toggleEssayFocusBtn">专注赏析</button>
             <button type="button" class="btn-redpen ${state.showZhipi ? "active" : ""}" id="toggleZhipiBtn">
               ${state.showZhipi ? "隐藏红笔朱批" : "显示红笔朱批"}
             </button>
@@ -1593,6 +1710,7 @@
               </div>
             `;
           }).join("")}
+          ${essays.length > 1 ? `<div class="swipe-hint">左右轻滑可切换上一篇 / 下一篇范文</div>` : ""}
         </article>
       `;
     } else if (tab === "methods") {
@@ -1719,7 +1837,17 @@
       const curIdx = Math.max(0, list.findIndex((e) => e.id === state.activeEssayId));
       if (prevEBtn) prevEBtn.addEventListener("click", () => { stopSpeaking(); state.activeEssayId = list[(curIdx - 1 + list.length) % list.length].id; renderWriting(); });
       if (nextEBtn) nextEBtn.addEventListener("click", () => { stopSpeaking(); state.activeEssayId = list[(curIdx + 1) % list.length].id; renderWriting(); });
+      if (list.length > 1) {
+        bindSwipePager(
+          root.querySelector(".essay-sheet"),
+          () => { stopSpeaking(); state.activeEssayId = list[(curIdx - 1 + list.length) % list.length].id; renderWriting(); showToast("已切换至上一篇范文"); },
+          () => { stopSpeaking(); state.activeEssayId = list[(curIdx + 1) % list.length].id; renderWriting(); showToast("已切换至下一篇范文"); }
+        );
+      }
     }
+
+    const efBtn = document.getElementById("toggleEssayFocusBtn");
+    if (efBtn) efBtn.addEventListener("click", () => { setFocusMode(true); showToast("已进入专注赏析模式，右上角或按 ESC 退出"); });
 
     const epBtn = document.getElementById("toggleEssayPinyinBtn");
     if (epBtn) epBtn.addEventListener("click", () => { state.showPassagePinyin = !state.showPassagePinyin; saveState(); renderWriting(); });
@@ -1991,6 +2119,35 @@
                 `;
               }).join("")}
             </div>
+            ${(() => {
+              const days = [];
+              const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
+              const datesSet = new Set(child.checkinDates || (child.lastCheckinDate ? [child.lastCheckinDate] : []));
+              for (let offset = 6; offset >= 0; offset--) {
+                const d = new Date();
+                d.setDate(d.getDate() - offset);
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                days.push({
+                  key,
+                  label: offset === 0 ? "今" : weekLabels[d.getDay()],
+                  checked: datesSet.has(key),
+                  isToday: offset === 0
+                });
+              }
+              return `
+                <div class="streak-week-strip" aria-label="近 7 天打卡记录">
+                  <span class="streak-week-label">近 7 天星轨</span>
+                  <div class="streak-dots">
+                    ${days.map((day) => `
+                      <div class="streak-day ${day.checked ? "checked" : ""} ${day.isToday ? "today" : ""}" title="${day.key}${day.checked ? " 已打卡" : ""}">
+                        <span class="streak-dot">${day.checked ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ""}</span>
+                        <span class="streak-day-name">${day.label}</span>
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              `;
+            })()}
           </section>
 
           <section class="card-surface">
@@ -2575,6 +2732,10 @@
       btn.setAttribute("title", `当前：${mode.label}（点击切换护眼模式）`);
       btn.dataset.theme = mode.id;
     }
+    const cbFrame = document.getElementById("copybookFrame");
+    if (cbFrame && cbFrame.contentWindow) {
+      try { cbFrame.contentWindow.postMessage({ type: "beiyun-theme", theme: mode.id }, "*"); } catch (_) {}
+    }
     if (!silent) showToast(`已切换至「${mode.label}」模式`);
   }
 
@@ -2595,6 +2756,20 @@
 
   function init() {
     setupThemeToggle();
+    const exitFocusBtn = document.getElementById("exitFocusModeBtn");
+    if (exitFocusBtn) exitFocusBtn.addEventListener("click", () => setFocusMode(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && document.body.classList.contains("focus-mode")) {
+        setFocusMode(false);
+      }
+    });
+    const cbFrame = document.getElementById("copybookFrame");
+    if (cbFrame) {
+      cbFrame.addEventListener("load", () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "light";
+        try { cbFrame.contentWindow.postMessage({ type: "beiyun-theme", theme: cur }, "*"); } catch (_) {}
+      });
+    }
     document.querySelectorAll("[data-view]").forEach((btn) => {
       btn.addEventListener("click", () => setView(btn.dataset.view));
     });
