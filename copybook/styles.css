@@ -1054,20 +1054,83 @@ html, body {
   }
 }
 
-/* 响应式适配小屏 */
+/* 响应式适配小屏（手机 / 平板 / 嵌入容器） */
 @media (max-width: 960px) {
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .topbar {
+    height: auto;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .brand {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .brand-text p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 240px;
+  }
+
+  .topbar-meta {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .stat-pill {
+    white-space: nowrap;
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+
+  .btn-primary {
+    white-space: nowrap;
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+
   .workspace {
     flex-direction: column;
-    overflow: auto;
+    overflow: visible;
+    height: auto;
   }
+
   .sidebar {
     width: 100%;
     height: auto;
-    max-height: 52vh;
+    max-height: none;
     border-right: none;
     border-bottom: 1px solid var(--border-subtle);
   }
+
   .preview-canvas {
-    overflow: visible;
+    overflow-x: auto;
+    padding: 16px 12px 32px;
+    justify-content: flex-start;
+  }
+
+  .preview-scale-wrap {
+    transform-origin: top left;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-text p {
+    display: none;
+  }
+
+  .zoom-control {
+    display: none;
   }
 }
