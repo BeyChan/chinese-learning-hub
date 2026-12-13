@@ -106,11 +106,11 @@
 
       return buildA4Page({
         title: meta.wordTitle,
-        subtitle: modeLabel,
+        subtitle: meta.wordSubtitle || modeLabel,
         scoreField: "得分",
         bodyStyle: "display:flex;flex-direction:column;height:100%;",
         bodyHtml: `<div class="word-sheet-grid">${blocksHtml}</div>${answerHtml}`,
-        footerLeft: "看拼音写词语 · 书写工整、不写错别字",
+        footerLeft: `${modeLabel} · 书写工整、不写错别字`,
         pageIndex: idx,
         totalPages: pages.length
       });

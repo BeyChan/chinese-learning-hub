@@ -145,7 +145,7 @@
       }
       state.selectedKeys = nextKeys;
       const gtLabel = window.BeiyunCore ? window.BeiyunCore.formatGradeTerm(g, activeTerm) : GRADE_META[g].title;
-      state.sheetTitle = `${gtLabel}${activeUnit ? `第${activeUnit}单元` : ''}同步习字帖`;
+      state.sheetTitle = `${gtLabel}同步习字帖`;
       collapsedUnits = new Set(activeUnit === 0 ? visibleCharUnits.slice(1).map((u) => u.id) : []);
     }
 
@@ -427,7 +427,7 @@
             if (state.showLessonHeader) {
               items.push({
                 type: 'header',
-                title: `${unit.unitName.split('·')[0].trim()} · ${lesson.title}`
+                title: `${unit.unitName.split('·')[0].trim()} · ${lesson.title.replace(/^本单元/, '')}`
               });
             }
             picked.forEach((c) => {
@@ -788,8 +788,8 @@
           <article class="a4-page" aria-label="第 ${idx + 1} 页">
             <header class="page-header">
               <div class="page-title-block">
-                <h2 class="page-title">${titleText}</h2>
-                <span class="page-subtitle">${(GRADE_META[activeGrade] || GRADE_META[1]).badge}</span>
+                <h2 class="page-title"><span class="page-brand">北云学堂 · </span>${titleText}</h2>
+                <span class="page-subtitle">统编教材</span>
               </div>
               ${studentBarHtml}
             </header>
@@ -1033,7 +1033,7 @@
       <article class="a4-page" aria-label="第 ${pageIndex + 1} 页">
         <header class="page-header">
           <div class="page-title-block">
-            <h2 class="page-title">${escapeHtml(title)}</h2>
+            <h2 class="page-title"><span class="page-brand">北云学堂 · </span>${escapeHtml(title)}</h2>
             <span class="page-subtitle">${escapeHtml(subtitle)}</span>
           </div>
           ${studentBarHtml}
@@ -1109,7 +1109,11 @@
       customWordsText,
       wordStyle,
       wordShowAnswers,
-      meta: { ...baseMeta, wordTitle: `${gtLabel}看拼音写词语卷${unitSuffix}` },
+      meta: {
+        ...baseMeta,
+        wordTitle: `${gtLabel}看拼音写词语卷`,
+        wordSubtitle: `统编教材${unitSuffix}`
+      },
       buildA4Page
     });
     els.statSummary.textContent = res.summary;

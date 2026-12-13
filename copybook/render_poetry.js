@@ -7,6 +7,13 @@
 
   const { escapeHtml, matchCurriculum } = global.BeiyunCore;
 
+  // 年级统一使用汉字数字，如 4 → 四年级
+  const CN_NUM = ["零", "一", "二", "三", "四", "五", "六"];
+  function gradeLabel(g) {
+    const n = Number(g);
+    return `${CN_NUM[n] || n}年级`;
+  }
+
   function buildCatalog() {
     const data = global.CHINESE_DATA || {};
     return [
@@ -108,7 +115,7 @@
         </div>
       `;
       return buildA4Page({
-        title: `${item.grade}年级古诗文硬笔${poetryStyle === "trace" ? "临摹" : "默写"}纸`,
+        title: `${gradeLabel(item.grade)}古诗文硬笔${poetryStyle === "trace" ? "临摹" : "默写"}纸`,
         subtitle: modeMap[poetryStyle],
         bodyHtml: headHtml + gridHtml,
         footerLeft: "字距均匀 · 行气贯通 · 标点占格 · 卷面整洁",
@@ -118,7 +125,7 @@
     }).join("");
 
     return {
-      summary: `《${item.title}》(${modeMap[poetryStyle]}) · 共 ${pages.length} 页 A4`,
+      summary: `《${item.title}》 · 共 ${pages.length} 页 A4`,
       html
     };
   }

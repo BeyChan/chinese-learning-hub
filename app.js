@@ -1077,6 +1077,9 @@
   /* ==================== 2. 基础知识库 ==================== */
   function renderFoundations() {
     const root = document.getElementById("view-foundations");
+    // 拼音乐园仅服务 1–2 年级；3–6 年级不再显示该入口，若停留在该页则回落到「字词与多音字」
+    const showPinyinTab = currentGrade() <= 2;
+    if (!showPinyinTab && state.foundationTab === "pinyin") state.foundationTab = "words";
     const tab = state.foundationTab;
     const modeTitleMap = { classic: "经典闯关", blitz: "60秒闪电挑战", poetry: "古诗名句对对碰", mistakes: "错题消灭战" };
     const isPlaying = tab === "quiz" && state.practiceScreen === "playing";
@@ -1514,7 +1517,7 @@
       const uCur = currentUnit();
       bodyHtml = `
         <div class="copybook-stage">
-          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?grade=${gCur}&term=${tCur}&unit=${uCur}&v=13" loading="lazy"></iframe>
+          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?grade=${gCur}&term=${tCur}&unit=${uCur}&v=15" loading="lazy"></iframe>
         </div>
       `;
     }
@@ -1526,7 +1529,7 @@
         showBack: false,
         rightHtml: `
           <div class="segmented-bar" role="tablist">
-            <button type="button" class="seg-item ${tab === "pinyin" ? "active" : ""}" data-ftab="pinyin">拼音乐园</button>
+            ${showPinyinTab ? `<button type="button" class="seg-item ${tab === "pinyin" ? "active" : ""}" data-ftab="pinyin">拼音乐园</button>` : ""}
             <button type="button" class="seg-item ${tab === "words" ? "active" : ""}" data-ftab="words">字词与多音字</button>
             <button type="button" class="seg-item ${tab === "grammar" ? "active" : ""}" data-ftab="grammar">修辞与病句</button>
             <button type="button" class="seg-item ${tab === "lexicon" ? "active" : ""}" data-ftab="lexicon">词海查字</button>
