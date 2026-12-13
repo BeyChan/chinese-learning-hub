@@ -231,19 +231,36 @@ select:focus {
   border-radius: 10px;
   background: linear-gradient(145deg, #2B6BF3, #1B438A);
   color: #fff;
-  font-family: var(--font-serif);
-  font-size: 19px;
-  font-weight: 700;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+.brand-seal svg,
+.brand-seal img {
+  width: 28px;
+  height: 28px;
+  display: block;
+  object-fit: contain;
 }
 
 .brand-wordmark {
   font-family: var(--font-serif);
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.brand-subject {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--pine-mid);
+  margin-left: 5px;
+  letter-spacing: 0.04em;
 }
 
 .primary-nav {
@@ -1583,6 +1600,13 @@ body.focus-mode .essay-sheet {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+[data-theme="dark"] .poem-banner,
+[data-theme="dark"] .poem-hero-strip {
+  background-image:
+    linear-gradient(100deg, rgba(19, 28, 46, 0.94) 0%, rgba(19, 28, 46, 0.86) 62%, rgba(19, 28, 46, 0.72) 100%),
+    url("./assets/poem-banner.jpg?v=2");
 }
 
 .poem-sheets {
@@ -3163,6 +3187,58 @@ ruby rt {
   .modal-dialog {
     padding: 18px 16px;
     border-radius: 18px;
+  }
+
+  /* 移动端 375px 顶部书眉防溢出：完整展示「北云学堂 · 语文」与右侧控件 */
+  .masthead-inner {
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .brand {
+    gap: 6px;
+    min-width: 0;
+  }
+  .brand-seal {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .brand-seal svg,
+  .brand-seal img {
+    width: 24px;
+    height: 24px;
+  }
+  .brand-wordmark {
+    font-size: 15px;
+    letter-spacing: 0.01em;
+  }
+  .brand-subject {
+    font-size: 11px;
+    margin-left: 2px;
+    letter-spacing: 0;
+  }
+  .masthead-controls {
+    gap: 5px;
+  }
+  .theme-toggle-btn,
+  .mobile-search-trigger {
+    width: 34px;
+    height: 34px;
+  }
+  .child-pill {
+    padding: 3px 7px 3px 4px;
+    gap: 5px;
+  }
+  .child-avatar {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .child-pill-text strong {
+    font-size: 12.5px;
+  }
+  .child-pill-text small {
+    font-size: 10.5px;
   }
 
   .add-child-grid {

@@ -100,7 +100,7 @@ window.CHINESE_DATA.readingPassages.push(
     id: "rp2_10", grade: 2, gradeRange: "二年级 · 统编低段", title: "萤火虫提灯笼", source: "二年级自然观察",
     paragraphs: [
       { id: "p1", sentences: [{ id: "s1", text: "夏夜的草丛里，点点淡黄色的微光一闪一闪地飞舞着，像天上的小星星落到了人间。", pinyin: "xià yè de cǎo cóng lǐ diǎn diǎn dàn huáng sè de wēi guāng yì shǎn yì shǎn de fēi wǔ zhe xiàng tiān shàng de xiǎo xīng xing luò dào le rén jiān" }] },
-      { id: "p2", sentences: [{ id: "s2", text: "那是萤火虫提着小灯笼出来散步啦！它们尾部的发光器发出的光一点儿也不烫手，不仅能照亮黑夜，还能用来寻找同伴呢。", pinyin: "nà shì yíng huǒ chóng tí zhe xiǎo dēng long chū lái sàn bù la tā men wěi bù de fā guāng qì fā chū de guāng yì diǎnr yě bú tàng shǒu bù jǐn néng zhào liàng hēi yè hái néng yòng lái xún zhǎo tóng bàn ne" }] }
+      { id: "p2", sentences: [{ id: "s2", text: "那是萤火虫提着小灯笼出来散步啦！它们尾部的发光器发出的光一点儿也不烫手，不仅能照亮黑夜，还能用来寻找同伴呢。", pinyin: "nà shì yíng huǒ chóng tí zhe xiǎo dēng long chū lái sàn bù la tā men wěi bù de fā guāng qì fā chū de guāng yì diǎn er yě bú tàng shǒu bù jǐn néng zhào liàng hēi yè hái néng yòng lái xún zhǎo tóng bàn ne" }] }
     ],
     questions: [
       { id: "q1", type: "提取科普知识", question: "萤火虫的发光器长在哪里？发出的光有什么特点和作用？", clueIds: ["s2"], answer: "长在尾部。特点是一点也不烫手；作用是照亮黑夜、寻找同伴。", scoringPoints: ["位置：尾部", "特点：不烫手", "作用：照明、找同伴"] }

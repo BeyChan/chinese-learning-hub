@@ -67,7 +67,7 @@ window.CHINESE_DATA.modelEssays.push(
     summary: "多人物场景描写：用“有的…有的…还有的…”把教室大扫除写清楚。",
     paragraphs: [
       { text: "星期五下午，我们班开展了一次热闹的大扫除，同学们个个摩拳擦掌。", pinyin: "xīng qī wǔ xià wǔ wǒ men bān kāi zhǎn le yí cì rè nào de dà sǎo chú tóng xué men gè gè mó quán cā zhǎng", tag: "成语开篇", note: "用“摩拳擦掌”写出大家干活的热情。" },
-      { text: "大家分工明确：有的同学拿着抹布把黑板和课桌擦得一尘不染；有的同学弯着腰认真扫地；还有的同学提着水桶来回倒水。不一会儿，教室变得窗明几净，大家看着劳动成果开心地笑了。", pinyin: "dà jiā fēn gōng míng què yǒu de tóng xué ná zhe mā bù bǎ hēi bǎn hé kè zhuō cā de yì chén bù rǎn yǒu de tóng xué wān zhe yāo rèn zhēn sǎo dì hái yǒu de tóng xué tí zhe shuǐ tǒng lái huí dào shuǐ bù yí huìr jiào shì biàn de chuāng míng jī jìng dà jiā kàn zhe láo dòng chéng guǒ kāi xīn de xiào le", tag: "排比+好词", note: "连用“一尘不染”“窗明几净”两个四字好词，二年级写出来很亮眼！" }
+      { text: "大家分工明确：有的同学拿着抹布把黑板和课桌擦得一尘不染；有的同学弯着腰认真扫地；还有的同学提着水桶来回倒水。不一会儿，教室变得窗明几净，大家看着劳动成果开心地笑了。", pinyin: "dà jiā fēn gōng míng què yǒu de tóng xué ná zhe mā bù bǎ hēi bǎn hé kè zhuō cā de yì chén bù rǎn yǒu de tóng xué wān zhe yāo rèn zhēn sǎo dì hái yǒu de tóng xué tí zhe shuǐ tǒng lái huí dào shuǐ bù yí huì er jiào shì biàn de chuāng míng jī jìng dà jiā kàn zhe láo dòng chéng guǒ kāi xīn de xiào le", tag: "排比+好词", note: "连用“一尘不染”“窗明几净”两个四字好词，二年级写出来很亮眼！" }
     ]
   },
   {
@@ -75,7 +75,7 @@ window.CHINESE_DATA.modelEssays.push(
     summary: "用温度细节和温暖对话表达对妈妈的感恩。",
     paragraphs: [
       { text: "三八妇女节晚上，妈妈加完班疲惫地回到家。我悄悄端来一盆温热的洗脚水，笑着说：“妈妈，今天我来给您洗脚！”", pinyin: "sān bā fù nǚ jié wǎn shang mā ma jiā wán bān pí bèi de huí dào jiā wǒ qiāo qiāo duān lái yì pén wēn rè de xǐ jiǎo shuǐ xiào zhe shuō mā ma jīn tiān wǒ lái gěi nín xǐ jiǎo", tag: "节日情境", note: "先试好“温热”的水温，体现体贴细心。" },
-      { text: "我蹲在地上，用小手轻轻搓洗着妈妈的双脚，再用干毛巾仔细擦干。妈妈摸着我的头，眼眶湿润地说：“宝贝长大了，妈妈一点儿也不累啦！”", pinyin: "wǒ dūn zài dì shàng yòng xiǎo shǒu qīng qīng cuō xǐ zhe mā ma de shuāng jiǎo zài yòng gān máo jīn zǐ xì cā gān mā ma mō zhe wǒ de tóu yǎn kuàng shī rùn de shuō bǎo bèi zhǎng dà le mā ma yì diǎnr yě bú lèi la", tag: "真情流露", note: "“眼眶湿润”的细节极具感染力。" }
+      { text: "我蹲在地上，用小手轻轻搓洗着妈妈的双脚，再用干毛巾仔细擦干。妈妈摸着我的头，眼眶湿润地说：“宝贝长大了，妈妈一点儿也不累啦！”", pinyin: "wǒ dūn zài dì shàng yòng xiǎo shǒu qīng qīng cuō xǐ zhe mā ma de shuāng jiǎo zài yòng gān máo jīn zǐ xì cā gān mā ma mō zhe wǒ de tóu yǎn kuàng shī rùn de shuō bǎo bèi zhǎng dà le mā ma yì diǎn er yě bú lèi la", tag: "真情流露", note: "“眼眶湿润”的细节极具感染力。" }
     ]
   },
   {

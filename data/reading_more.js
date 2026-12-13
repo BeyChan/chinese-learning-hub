@@ -166,7 +166,7 @@ window.CHINESE_DATA.readingPassages.push(
           {
             id: "s4",
             text: "蝴蝶劝它歇一会儿，小蜜蜂摇摇头说：“趁着天气好，我要多采些蜜呢！”",
-            pinyin: "hú dié quàn tā xiē yí huìr xiǎo mì fēng yáo yao tóu shuō chèn zhe tiān qì hǎo wǒ yào duō cǎi xiē mì ne"
+            pinyin: "hú dié quàn tā xiē yí huì er xiǎo mì fēng yáo yao tóu shuō chèn zhe tiān qì hǎo wǒ yào duō cǎi xiē mì ne"
           }
         ]
       }

@@ -48,7 +48,7 @@ window.CHINESE_DATA.modelEssays.push(
       },
       {
         text: "一开始，小花猫一会儿去捉蝴蝶，一会儿去追蜻蜓，结果一条鱼也没钓到。妈妈告诉它：“做事要专心，不能三心二意。”",
-        pinyin: "yì kāi shǐ xiǎo huā māo yí huìr qù zhuō hú dié yí huìr qù zhuī qīng tíng jié guǒ yì tiáo yú yě méi diào dào mā ma gào su tā zuò shì yào zhuān xīn bù néng sān xīn èr yì",
+        pinyin: "yì kāi shǐ xiǎo huā māo yí huì er qù zhuō hú dié yí huì er qù zhuī qīng tíng jié guǒ yì tiáo yú yě méi diào dào mā ma gào su tā zuò shì yào zhuān xīn bù néng sān xīn èr yì",
         tag: "对比+对话",
         note: "用“一会儿…一会儿…”写出不专心，加上妈妈的话推动故事转折。"
       },

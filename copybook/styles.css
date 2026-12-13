@@ -360,14 +360,19 @@ html, body {
   border-radius: 9px;
   background: linear-gradient(145deg, #2b6bf3, #1b438a);
   color: #fff;
-  font-family: var(--font-kai);
-  font-size: 20px;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  letter-spacing: 0;
+  flex-shrink: 0;
   box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+.brand-seal svg,
+.brand-seal img {
+  width: 28px;
+  height: 28px;
+  display: block;
+  object-fit: contain;
 }
 
 .brand-text h1 {

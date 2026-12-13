@@ -4,7 +4,27 @@
   window.CHINESE_DATA.poems = window.CHINESE_DATA.poems || [];
 
   const UPPER_POEMS = [
-    // ==================== 四年级补全（13 首，合计 19 首） ====================
+    // ==================== 四年级补全（14 首，合计 20 首） ====================
+    {
+      id: "p418",
+      grade: 4,
+      term: 1,
+      unit: 1,
+      title: "浪淘沙（其七）",
+      dynasty: "唐",
+      author: "刘禹锡",
+      lines: [
+        { text: "八月涛声吼地来，", pinyin: "bā yuè tāo shēng hǒu dì lái，" },
+        { text: "头高数丈触山回。", pinyin: "tóu gāo shù zhàng chù shān huí。" },
+        { text: "须臾却入海门去，", pinyin: "xū yú què rù hǎi mén qù，" },
+        { text: "卷起沙堆似雪堆。", pinyin: "juǎn qǐ shā duī sì xuě duī。" }
+      ],
+      notes: "【八月】农历八月，钱塘江大潮最壮观之时。【头高数丈】指浪头高达数丈。【须臾】片刻、极短的时间。【海门】江海汇合之处。",
+      theme: "紧扣四上第一课《观潮》，以声形兼备的笔触描绘钱塘江大潮汹涌奔腾、排山倒海的壮阔气势。",
+      blankLineIndex: 3,
+      blankAnswer: "卷起沙堆似雪堆",
+      examPoint: "四上第一单元《观潮》课后必背对应诗：从听觉（涛声吼地）和视觉（头高数丈、似雪堆）两方面写潮水之雄伟。"
+    },
     {
       id: "p405",
       grade: 4,

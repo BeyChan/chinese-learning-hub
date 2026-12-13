@@ -286,13 +286,12 @@
     });
   }
 
-  function emptyUnitHtml(label) {
+  function emptyUnitHtml(label, customHint) {
     const u = currentUnit();
+    const msg = customHint || `「${escapeHtml(currentGradeTermLabel())}${u ? ` · 第${u}单元` : ""}」当前暂无专属${escapeHtml(label)}内容。`;
     return `
       <div class="card-surface" style="text-align:center;padding:32px 20px;">
-        <p style="margin:0 0 12px;font-size:15px;color:var(--ink-2);">
-          「${escapeHtml(currentGradeTermLabel())}${u ? ` · 第${u}单元` : ""}」当前暂无专属${label}内容。
-        </p>
+        <p style="margin:0 0 12px;font-size:15px;color:var(--ink-2);">${msg}</p>
         ${u ? `<button type="button" class="btn-primary" data-select-unit="0">查看本册全部单元</button>` : ""}
       </div>
     `;
@@ -552,6 +551,7 @@
 
   function switchChild(childId) {
     state.activeChildId = childId;
+    state.showAllGradesContent = false;
     const g = currentGrade();
     const matchedPassage = DATA.readingPassages.find((p) => p.grade === g);
     if (matchedPassage) state.activePassageId = matchedPassage.id;
@@ -742,6 +742,7 @@
       previousView = state.view;
     }
     state.view = viewName;
+    state.showAllGradesContent = false;
     if (viewName === "practice") state.practiceScreen = "lobby";
     if (viewName === "foundations" && subTab !== "poems") state.activePoemId = null;
     if (viewName !== "practice" && window.BeiyunDictation) {
@@ -1173,7 +1174,7 @@
                 <div class="meta-line" style="margin-top:8px;">${p.grades.join("、")}年级 · ${p.tip}</div>
               </div>
             </article>
-          `).join("") || `<p class="section-sub">当前年级暂无多音字，可在右上角切换孩子或年级。</p>`}
+          `).join("") || emptyUnitHtml("多音字")}
         </div>
 
         <h2>易错形近字与同音字</h2>
@@ -1187,7 +1188,7 @@
               <p style="margin:0 0 8px;font-size:14.5px;"><span class="maskable">${c.rule}</span></p>
               <div class="meta-line">组词示范：${c.examples}</div>
             </article>
-          `).join("")}
+          `).join("") || emptyUnitHtml("形近字与同音字")}
         </div>
 
         <h2>高频成语积累</h2>
@@ -1201,7 +1202,7 @@
               <p style="margin:0 0 8px;font-size:14.5px;"><span class="maskable">${id.meaning}</span></p>
               <div class="meta-line">造句：${id.usage}</div>
             </article>
-          `).join("")}
+          `).join("") || emptyUnitHtml("高频成语")}
         </div>
 
         ${(() => {
@@ -1428,7 +1429,7 @@
             ${UI.progressBar({ done: masteredCount, total: basePoems.length, label: "必背古诗词掌握进度", trackClass: "poem-progress-track", fillClass: "poem-progress-fill" })}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPoemsBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.poems.length}首)`}</button>` : ""}
+            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPoemsBtn">${state.showAllGradesContent ? `只看${currentGradeTermLabel()}` : `全年级 (${DATA.poems.length}首)`}</button>` : ""}
             <div class="segmented-bar" role="tablist">
               <button type="button" class="seg-item ${state.poemFilter === "all" ? "active" : ""}" data-pfilter="all">全部</button>
               <button type="button" class="seg-item ${state.poemFilter === "todo" ? "active" : ""}" data-pfilter="todo">待背诵</button>
@@ -1444,13 +1445,20 @@
               <button type="button" class="poem-dir-card ${done ? "mastered" : ""}" data-open-poem="${p.id}">
                 <div class="poem-dir-top">
                   <span class="poem-dir-title">${p.title}</span>
-                  ${done ? `<span class="poem-mastered-dot" title="已背熟"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>` : `<span class="meta-line">${p.grade}年级</span>`}
+                  ${done ? `<span class="poem-mastered-dot" title="已背熟"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>` : `<span class="meta-line">${p.grade}年级${p.term === 2 ? "下" : "上"}${p.unit ? `·第${p.unit}单元` : ""}</span>`}
                 </div>
                 <div class="meta-line">${p.dynasty} · ${p.author}</div>
                 <div class="poem-dir-preview">${p.lines[0].text}${p.lines[1] ? p.lines[1].text : ""}</div>
               </button>
             `;
-          }).join("") || emptyUnitHtml("古诗词")}
+          }).join("") || (() => {
+            const termPoems = DATA.poems.filter((p) => matchItem(p, { ignoreUnit: true }));
+            const units = [...new Set(termPoems.map((p) => p.unit).filter(Boolean))].sort((a, b) => a - b);
+            const hint = currentUnit() && units.length
+              ? `统编教材「${escapeHtml(currentGradeTermLabel())} · 第${currentUnit()}单元」未编排必背古诗词（本册古诗词位于第 ${units.join("、")} 单元）。`
+              : "";
+            return emptyUnitHtml("古诗词", hint);
+          })()}
         </div>
       `;
     } else if (tab === "classical") {
@@ -1489,7 +1497,18 @@
             <p style="margin:0 0 8px;font-size:14px;color:var(--pine);"><strong>道理启示：</strong>${escapeHtml(c.moral)}</p>
             <div class="parent-callout" style="margin-top:8px;"><strong>考试必考点：</strong>${escapeHtml(c.examTip)}</div>
           </article>
-        `).join("") : emptyUnitHtml("小古文")}
+        `).join("") : (() => {
+          const gCur = currentGrade();
+          if (gCur === 1 || gCur === 2) {
+            return emptyUnitHtml("小古文", `统编教材小学 1–2 年级暂未编排文言文，可点击上方「全部 14 篇小古文」提前拓展阅读。`);
+          }
+          const termClassical = allClassical.filter((c) => matchItem(c, { ignoreUnit: true }));
+          const units = [...new Set(termClassical.map((c) => c.unit).filter(Boolean))].sort((a, b) => a - b);
+          const hint = currentUnit() && units.length
+            ? `统编教材「${escapeHtml(currentGradeTermLabel())} · 第${currentUnit()}单元」未编排课内小古文（本册小古文位于第 ${units.join("、")} 单元）。`
+            : "";
+          return emptyUnitHtml("小古文", hint);
+        })()}
       `;
     } else if (tab === "lexicon") {
       bodyHtml = `<div id="lexiconMount"></div>`;
@@ -1521,7 +1540,7 @@
           </div>
         `
       })}
-      ${(tab !== "pinyin" && tab !== "lexicon") ? UI.unitBar({ activeUnit: currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
+      ${(tab !== "pinyin" && tab !== "lexicon") ? UI.unitBar({ activeUnit: state.showAllGradesContent ? -1 : currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
       ${bodyHtml}
     `;
 
@@ -1549,6 +1568,7 @@
         stopSpeaking();
         state.foundationTab = b.dataset.ftab;
         state.activePoemId = null;
+        state.showAllGradesContent = false;
         renderFoundations();
       });
     });
@@ -1656,7 +1676,7 @@
             formatOption: (p, idx, len) => `${idx + 1}/${len} · 《${p.title}》(第${p.unit || 1}单元)`
           })}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPassagesBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.readingPassages.length}篇)`}</button>` : ""}
+            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllPassagesBtn">${state.showAllGradesContent ? `只看${currentGradeTermLabel()}` : `全年级 (${DATA.readingPassages.length}篇)`}</button>` : ""}
             ${hasPinyin ? `<button type="button" class="btn-quiet" id="togglePassagePinyinBtn">${state.showPassagePinyin ? "隐藏拼音（练脱拐）" : "显示拼音辅助"}</button>` : ""}
             <button type="button" class="btn-quiet" id="toggleReadSizeBtn">${state.largeReading ? "标准字号" : "大字护眼"}</button>
             <button type="button" class="btn-quiet" id="toggleFocusModeBtn">专注阅读</button>
@@ -1745,7 +1765,7 @@
           </div>
         `
       })}
-      ${tab === "passages" ? UI.unitBar({ activeUnit: currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
+      ${tab === "passages" ? UI.unitBar({ activeUnit: state.showAllGradesContent ? -1 : currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
       ${bodyHtml}
     `;
 
@@ -1858,7 +1878,7 @@
             formatOption: (e, idx, len) => `${idx + 1}/${len} · 《${e.title}》(第${e.unit || 1}单元)`
           })}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllEssaysBtn">${state.showAllGradesContent ? `只看${GRADE_NAMES[currentGrade()]}` : `全年级 (${DATA.modelEssays.length}篇)`}</button>` : ""}
+            ${currentGrade() !== 0 ? `<button type="button" class="btn-quiet" id="toggleAllEssaysBtn">${state.showAllGradesContent ? `只看${currentGradeTermLabel()}` : `全年级 (${DATA.modelEssays.length}篇)`}</button>` : ""}
             ${hasEssayPinyin ? `<button type="button" class="btn-quiet" id="toggleEssayPinyinBtn">${state.showPassagePinyin ? "隐藏拼音（练脱拐）" : "显示拼音辅助"}</button>` : ""}
             <button type="button" class="btn-quiet" id="toggleEssayFocusBtn">专注赏析</button>
             <button type="button" class="btn-redpen ${state.showZhipi ? "active" : ""}" id="toggleZhipiBtn">
@@ -1992,7 +2012,7 @@
           </div>
         `
       })}
-      ${tab === "essays" ? UI.unitBar({ activeUnit: currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
+      ${tab === "essays" ? UI.unitBar({ activeUnit: state.showAllGradesContent ? -1 : currentUnit(), gradeTermLabel: currentGradeTermLabel() }) : ""}
       ${bodyHtml}
     `;
 
@@ -3098,6 +3118,7 @@
         const uVal = Number(unitBtn.dataset.selectUnit || 0);
         const child = activeChild();
         child.activeUnit = uVal;
+        state.showAllGradesContent = false;
         saveState();
         renderCurrentView();
         const cbFrame = document.getElementById("copybookFrame");
