@@ -1514,7 +1514,7 @@
       const uCur = currentUnit();
       bodyHtml = `
         <div class="copybook-stage">
-          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?grade=${gCur}&term=${tCur}&unit=${uCur}&v=12" loading="lazy"></iframe>
+          <iframe id="copybookFrame" title="北云同步习字帖" src="./copybook/index.html?grade=${gCur}&term=${tCur}&unit=${uCur}&v=13" loading="lazy"></iframe>
         </div>
       `;
     }

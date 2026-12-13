@@ -117,7 +117,7 @@
     }).join("");
 
     return {
-      summary: `已选 ${items.length} 组词（${modeLabel}）· 共 ${pages.length} 页 A4`,
+      summary: `已选 ${items.length} 组词 · 共 ${pages.length} 页 A4`,
       html
     };
   }
