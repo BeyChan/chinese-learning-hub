@@ -74,7 +74,7 @@
   let sheetMode = 'char'; // 'char' | 'words' | 'poetry'
   let wordStyle = 'blank'; // 'blank' | 'trace'
   let wordShowAnswers = true;
-  let selectedWordGroups = new Set(['w4-1', 'w4-2']);
+  let selectedWordGroups = new Set(WORD_GROUPS[0] ? [WORD_GROUPS[0].id] : []);
   let customWordsText = '';
   let poetryStyle = 'trace'; // 'trace' | 'cloze' | 'blank'
   let poetryKind = 'all'; // 'all' | 'poem' | 'classical'
@@ -215,9 +215,16 @@
   // ==================== DOM 引用 ====================
   const els = {
     statSummary: document.getElementById('statSummary'),
-    zoomRange: document.getElementById('zoomRange'),
+    zoomOutBtn: document.getElementById('zoomOutBtn'),
+    zoomInBtn: document.getElementById('zoomInBtn'),
     zoomValue: document.getElementById('zoomValue'),
     printBtn: document.getElementById('printBtn'),
+    exportPrintBtn: document.getElementById('exportPrintBtn'),
+    printHelpBtn: document.getElementById('printHelpBtn'),
+    printHelpPanel: document.getElementById('printHelpPanel'),
+    printHelpText: document.getElementById('printHelpText'),
+    printNotice: document.getElementById('printNotice'),
+    previewCanvas: document.getElementById('previewCanvas'),
     tabBtns: document.querySelectorAll('.tab-btn'),
     tabPanels: document.querySelectorAll('.tab-panel'),
     lessonSearch: document.getElementById('lessonSearch'),
@@ -249,6 +256,57 @@
     previewScaleWrap: document.getElementById('previewScaleWrap'),
     pagesContainer: document.getElementById('pagesContainer')
   };
+
+  let currentSheetMeta = {
+    title: '同步习字帖',
+    pageCount: 0,
+    renderCanvas: null
+  };
+
+  function setPrintNotice(message) {
+    if (!els.printNotice) return;
+    const msg = String(message || '');
+    els.printNotice.textContent = msg;
+    els.printNotice.hidden = !msg;
+  }
+
+  function syncPrintButtons() {
+    const disabled = currentSheetMeta.pageCount <= 0;
+    if (els.printBtn) els.printBtn.disabled = disabled;
+    if (els.exportPrintBtn) els.exportPrintBtn.disabled = disabled;
+  }
+
+  function getPrintOptions() {
+    return {
+      title: currentSheetMeta.title || state.sheetTitle || '北云同步习字帖',
+      pageCount: currentSheetMeta.pageCount,
+      getPortalHtml: () => els.pagesContainer.innerHTML,
+      getPortalVars: () => ({
+        '--grid-color': state.gridColor,
+        '--trace-opacity': (state.traceOpacity / 100).toFixed(2)
+      }),
+      renderCanvas: currentSheetMeta.renderCanvas,
+      buildStandaloneHtml: () => {
+        if (!window.BeiyunPrint) return '';
+        let cssText = '';
+        try {
+          cssText = Array.from(document.styleSheets)
+            .map((sheet) => Array.from(sheet.cssRules || []).map((r) => r.cssText).join('\n'))
+            .join('\n');
+        } catch (_) {}
+        return window.BeiyunPrint.buildStandaloneHtml({
+          title: currentSheetMeta.title || '北云同步习字帖',
+          pagesHtml: els.pagesContainer.innerHTML,
+          cssText,
+          rootVars: {
+            '--grid-color': state.gridColor,
+            '--trace-opacity': (state.traceOpacity / 100).toFixed(2)
+          }
+        });
+      },
+      onNotice: setPrintNotice
+    };
+  }
 
   // ==================== 侧边栏同步选字树 ====================
   function renderCurriculumTree(filterText = '') {
@@ -728,7 +786,9 @@
     const totalCount = hanziCount + pinyinCount;
 
     if (totalCount === 0) {
-      els.statSummary.textContent = '已选 0 项 · 0 页';
+      els.statSummary.textContent = '0项 · 0页';
+      currentSheetMeta = { title: state.sheetTitle.trim() || '同步习字帖', pageCount: 0, renderCanvas: null };
+      syncPrintButtons();
       els.pagesContainer.innerHTML = `
         <div class="empty-state">
           <h2>还没有选择需要练习的汉字或拼音</h2>
@@ -752,11 +812,25 @@
 
     const pages = paginateItems(items);
     const statParts = [];
-    if (hanziCount > 0) statParts.push(`${hanziCount} 汉字`);
-    if (pinyinCount > 0) statParts.push(`${pinyinCount} 拼音`);
-    els.statSummary.textContent = `已选 ${statParts.join(' + ')} · 共 ${pages.length} 页 A4`;
+    if (hanziCount > 0) statParts.push(`${hanziCount}字`);
+    if (pinyinCount > 0) statParts.push(`${pinyinCount}音`);
+    els.statSummary.textContent = `${statParts.join(' ')} · ${pages.length}页`;
 
     const titleText = escapeHtml(state.sheetTitle.trim() || '一年级语文上册同步字帖');
+    currentSheetMeta = {
+      title: state.sheetTitle.trim() || '一年级语文上册同步字帖',
+      pageCount: pages.length,
+      renderCanvas: (idx) => {
+        if (!window.CopybookCanvasPdf) return null;
+        return window.CopybookCanvasPdf.renderCharPage({
+          pageItems: pages[idx] || [],
+          pageIndex: idx,
+          totalPages: pages.length,
+          state
+        });
+      }
+    };
+    syncPrintButtons();
     const studentBarHtml = state.showStudentBar
       ? `<div class="student-bar">
           <span class="student-field">班级<span class="field-line short"></span></span>
@@ -807,7 +881,15 @@
   }
 
   function applyPreviewZoom() {
-    const scale = state.zoom / 100;
+    let scale = state.zoom / 100;
+    if (window.innerWidth <= 640 && els.previewCanvas) {
+      if (currentSheetMeta.pageCount === 0) {
+        scale = 1;
+      } else {
+        const avail = Math.max(240, els.previewCanvas.clientWidth - 24);
+        scale = Math.min(1, Math.max(0.35, avail / 793.7));
+      }
+    }
     els.previewScaleWrap.style.transform = `scale(${scale})`;
     requestAnimationFrame(() => {
       const rawHeight = els.pagesContainer.offsetHeight;
@@ -849,8 +931,15 @@
     els.customInput.value = state.customText;
     els.customDedupe.checked = state.customDedupe;
 
-    els.zoomRange.value = String(state.zoom);
-    els.zoomValue.textContent = `${state.zoom}%`;
+    syncZoomControls();
+  }
+
+  function syncZoomControls() {
+    const z = Math.min(110, Math.max(55, Number(state.zoom) || 85));
+    state.zoom = z;
+    if (els.zoomValue) els.zoomValue.textContent = `${z}%`;
+    if (els.zoomOutBtn) els.zoomOutBtn.disabled = z <= 55;
+    if (els.zoomInBtn) els.zoomInBtn.disabled = z >= 110;
   }
 
   function bindSegmented(container, key, transform = (v) => v, onAfter) {
@@ -1005,15 +1094,52 @@
       renderPages();
     });
 
-    els.zoomRange.addEventListener('input', () => {
-      state.zoom = Number(els.zoomRange.value);
-      els.zoomValue.textContent = `${state.zoom}%`;
+    function stepZoom(delta) {
+      const cur = Math.min(110, Math.max(55, Number(state.zoom) || 85));
+      const next = Math.min(110, Math.max(55, cur + delta));
+      if (next === cur) return;
+      state.zoom = next;
+      syncZoomControls();
       saveState();
       applyPreviewZoom();
-    });
+    }
+
+    if (els.zoomOutBtn) {
+      els.zoomOutBtn.addEventListener('click', () => stepZoom(-5));
+    }
+    if (els.zoomInBtn) {
+      els.zoomInBtn.addEventListener('click', () => stepZoom(5));
+    }
 
     els.printBtn.addEventListener('click', () => {
-      window.print();
+      if (window.BeiyunPrint) {
+        window.BeiyunPrint.systemPrint(getPrintOptions());
+      } else {
+        window.print();
+      }
+    });
+
+    if (els.exportPrintBtn) {
+      els.exportPrintBtn.addEventListener('click', () => {
+        if (window.BeiyunPrint) {
+          window.BeiyunPrint.exportOrSharePrint(getPrintOptions());
+        }
+      });
+    }
+
+    if (els.printHelpBtn && els.printHelpPanel) {
+      if (els.printHelpText && window.BeiyunPrint && window.BeiyunPrint.MOBILE_PRINT_TIP) {
+        els.printHelpText.textContent = window.BeiyunPrint.MOBILE_PRINT_TIP;
+      }
+      els.printHelpBtn.addEventListener('click', () => {
+        const nextOpen = els.printHelpPanel.hidden;
+        els.printHelpPanel.hidden = !nextOpen;
+        els.printHelpBtn.setAttribute('aria-expanded', String(nextOpen));
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth <= 640) applyPreviewZoom();
     });
   }
 
@@ -1116,6 +1242,26 @@
       },
       buildA4Page
     });
+    const wordPages = res.pages || [];
+    currentSheetMeta = {
+      title: (res.meta && res.meta.wordTitle) || '看拼音写词语卷',
+      pageCount: wordPages.length,
+      renderCanvas: (idx) => {
+        if (!window.CopybookCanvasPdf) return null;
+        return window.CopybookCanvasPdf.renderWordsPage({
+          pageItems: wordPages[idx] || [],
+          pageIndex: idx,
+          totalPages: wordPages.length,
+          meta: res.meta,
+          wordStyle,
+          wordShowAnswers,
+          gridColor: state.gridColor,
+          traceOpacity: state.traceOpacity / 100,
+          showStudentBar: state.showStudentBar
+        });
+      }
+    };
+    syncPrintButtons();
     els.statSummary.textContent = res.summary;
     els.pagesContainer.innerHTML = res.html;
     applyPreviewZoom();
@@ -1151,6 +1297,27 @@
       poetryStyle,
       buildA4Page
     });
+    const poetryPages = res.pages || [];
+    currentSheetMeta = {
+      title: res.item ? `《${res.item.title}》硬笔临摹纸` : '古诗文硬笔临摹纸',
+      pageCount: poetryPages.length,
+      renderCanvas: (idx) => {
+        if (!window.CopybookCanvasPdf) return null;
+        return window.CopybookCanvasPdf.renderPoetryPage({
+          pageCells: poetryPages[idx] || [],
+          pageIndex: idx,
+          totalPages: poetryPages.length,
+          item: res.item,
+          poetryStyle,
+          title: res.title,
+          subtitle: res.subtitle,
+          gridColor: state.gridColor,
+          traceOpacity: state.traceOpacity / 100,
+          showStudentBar: state.showStudentBar
+        });
+      }
+    };
+    syncPrintButtons();
     els.statSummary.textContent = res.summary;
     els.pagesContainer.innerHTML = res.html;
     applyPreviewZoom();

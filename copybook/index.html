@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>同步习字帖 · 北云学堂 · 语文</title>
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <script>
     (function () {
       function applyCopybookTheme(t) {
@@ -28,27 +28,57 @@
         </div>
         <div class="brand-text">
           <h1>北云学堂 · 语文习字帖</h1>
-          <p>统编小学 1–6 年级（一年级全册拼音写字表 + 1下至6年级高频易错字）</p>
         </div>
       </div>
 
       <div class="topbar-meta">
-        <div class="stat-pill" id="statSummary">已选 17 字 · 共 2 页 A4</div>
-        <div class="zoom-control" title="调整预览缩放比例（不影响A4打印实际尺寸）">
-          <label for="zoomRange">预览</label>
-          <input type="range" id="zoomRange" min="55" max="110" step="5" value="85" />
+        <div class="stat-pill" id="statSummary">16字 6音 · 3页</div>
+        <div class="zoom-control" role="group" aria-label="预览缩放" title="调整预览缩放比例（不影响A4打印实际尺寸）">
+          <button type="button" class="zoom-step-btn" id="zoomOutBtn" aria-label="缩小预览">−</button>
           <span id="zoomValue">85%</span>
+          <button type="button" class="zoom-step-btn" id="zoomInBtn" aria-label="放大预览">+</button>
         </div>
-        <button type="button" class="btn-primary" id="printBtn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 6 2 18 2 18 9"></polyline>
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-            <rect x="6" y="14" width="12" height="8"></rect>
-          </svg>
-          打印 / 导出 PDF
-        </button>
+        <div class="print-btn-group">
+          <button type="button" class="btn-secondary" id="exportPrintBtn" title="导出 PDF 或通过系统分享面板呼出 AirPrint 打印">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V4"></path>
+              <path d="m7 9 5-5 5 5"></path>
+              <path d="M5 14v5h14v-5"></path>
+            </svg>
+            <span class="export-label-desktop">导出 PDF</span>
+            <span class="export-label-mobile">导出 / 隔空打印</span>
+          </button>
+          <button type="button" class="btn-primary" id="printBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            <span>系统打印</span>
+          </button>
+          <button type="button" class="btn-icon-help" id="printHelpBtn" aria-expanded="false" aria-controls="printHelpPanel" aria-label="手机打印帮助" title="手机打印帮助">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.6 9a2.6 2.6 0 1 1 4.1 2.1c-.9.6-1.7 1.1-1.7 2.4"></path>
+              <path d="M12 17h.01"></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
+
+    <div class="print-help-panel no-print" id="printHelpPanel" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="6" y="2" width="12" height="20" rx="2"></rect>
+        <path d="M9 6h6M10 18h4"></path>
+      </svg>
+      <div>
+        <strong>手机打印小贴士</strong>
+        <span id="printHelpText">连接与设备相同的 Wi-Fi；iPhone 可在 Safari 直接使用「系统打印 (AirPrint)」。微信或 App 内请选择「导出 / 隔空打印」，再在系统分享菜单中点“打印”。</span>
+      </div>
+    </div>
+
+    <div class="print-notice no-print" id="printNotice" role="status" aria-live="polite" hidden></div>
 
     <div class="workspace">
       <!-- 左侧控制台（打印时隐藏） -->
@@ -287,6 +317,7 @@
   </div>
 
   <script src="../shared/core.js?v=3"></script>
+  <script src="../shared/print.js?v=1"></script>
   <script src="../data/poems.js?v=9"></script>
   <script src="../data/poems_lower.js?v=9"></script>
   <script src="../data/poems_upper.js?v=10"></script>
@@ -295,8 +326,9 @@
   <script src="data.js"></script>
   <script src="data_words.js?v=2"></script>
   <script src="data_grades.js?v=3"></script>
-  <script src="render_words.js?v=6"></script>
-  <script src="render_poetry.js?v=4"></script>
-  <script src="app.js?v=10"></script>
+  <script src="render_words.js?v=8"></script>
+  <script src="render_poetry.js?v=6"></script>
+  <script src="canvas_pdf.js?v=1"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

@@ -8,6 +8,9 @@ window.BeiyunP2Tools = (function () {
   "use strict";
 
   const PRINT_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>`;
+  const SHARE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M5 14v5h14v-5"></path></svg>`;
+  const HELP_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.6 9a2.6 2.6 0 1 1 4.1 2.1c-.9.6-1.7 1.1-1.7 2.4"></path><path d="M12 17h.01"></path></svg>`;
+  const PHONE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M9 6h6M10 18h4"></path></svg>`;
   const REFRESH_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`;
 
   const paperState = {
@@ -131,6 +134,261 @@ window.BeiyunP2Tools = (function () {
     `;
   }
 
+  function wrapCanvasLines(ctx, text, maxWidth) {
+    const lines = [];
+    let cur = "";
+    for (const ch of String(text || "")) {
+      if (ch === "\n") {
+        lines.push(cur);
+        cur = "";
+        continue;
+      }
+      if (cur && ctx.measureText(cur + ch).width > maxWidth) {
+        lines.push(cur);
+        cur = ch;
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur || !lines.length) lines.push(cur);
+    return lines;
+  }
+
+  function renderExamToCanvases(data, gradeLabel, childName, showAnswers, Engine) {
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return [];
+    const W = 1240;
+    const H = 1754;
+    const MM = W / 210;
+    const PT = MM * (25.4 / 72);
+    const padX = 14 * MM;
+    const padTop = 14 * MM;
+    const padBottom = 13 * MM;
+    const contentW = W - padX * 2;
+    const bodyBottomY = H - padBottom - 8 * MM;
+    const FONT_UI = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif';
+    const FONT_SERIF = '"Songti SC", "STSong", "Kaiti SC", "STKaiti", serif';
+
+    const canvases = [];
+    let ctx = null;
+    let y = padTop;
+
+    function startPage(isFirst) {
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      canvases.push(canvas);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+      ctx.textBaseline = "top";
+
+      if (isFirst) {
+        ctx.fillStyle = "#111827";
+        ctx.font = `700 ${Math.round(16 * PT)}px ${FONT_SERIF}`;
+        ctx.textAlign = "center";
+        ctx.fillText(`北云学堂 · ${gradeLabel}${data.title}`, W / 2, padTop);
+
+        ctx.font = `${Math.round(10 * PT)}px ${FONT_UI}`;
+        ctx.fillStyle = "#475467";
+        ctx.fillText(
+          `姓名：${childName}    日期：____ 年 __ 月 __ 日    用时：____ 分钟    得分：______`,
+          W / 2,
+          padTop + 9.5 * MM
+        );
+
+        const lineY = padTop + 16.5 * MM;
+        ctx.strokeStyle = "#1b438a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(padX, lineY);
+        ctx.lineTo(padX + contentW, lineY);
+        ctx.stroke();
+        y = lineY + 6 * MM;
+      } else {
+        ctx.fillStyle = "#667085";
+        ctx.font = `${Math.round(9 * PT)}px ${FONT_UI}`;
+        ctx.textAlign = "left";
+        ctx.fillText(`北云学堂 · ${gradeLabel}${data.title}（续页）`, padX, padTop);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX, padTop + 6 * MM);
+        ctx.lineTo(padX + contentW, padTop + 6 * MM);
+        ctx.stroke();
+        y = padTop + 10 * MM;
+      }
+      ctx.textAlign = "left";
+    }
+
+    function ensureSpace(needH) {
+      if (!ctx) startPage(true);
+      else if (y + needH > bodyBottomY) startPage(false);
+    }
+
+    startPage(true);
+
+    if (data.words.length > 0) {
+      ensureSpace(12 * MM);
+      ctx.fillStyle = "#1b438a";
+      ctx.font = `700 ${Math.round(11.5 * PT)}px ${FONT_UI}`;
+      ctx.fillText(`一、看拼音，写词语（共 ${data.words.length} 词）`, padX, y);
+      y += 7.5 * MM;
+
+      const cols = 4;
+      const colW = contentW / cols;
+      const boxSize = 9.5 * MM;
+      const boxGap = 1.1 * MM;
+      const rowH = 19 * MM;
+
+      for (let i = 0; i < data.words.length; i += cols) {
+        ensureSpace(rowH);
+        for (let c = 0; c < cols && i + c < data.words.length; c++) {
+          const item = data.words[i + c];
+          const cx = padX + c * colW;
+          ctx.fillStyle = "#475467";
+          ctx.font = `${Math.round(9.2 * PT)}px ${FONT_UI}`;
+          ctx.textAlign = "center";
+          ctx.fillText(String(item.pinyin || ""), cx + colW / 2, y);
+
+          const chars = Array.from(String(item.word || ""));
+          const totalBoxW = chars.length * boxSize + Math.max(0, chars.length - 1) * boxGap;
+          let bx = cx + (colW - totalBoxW) / 2;
+          const by = y + 5 * MM;
+          chars.forEach(() => {
+            ctx.save();
+            ctx.strokeStyle = "#475467";
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(bx, by, boxSize, boxSize);
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 0.9;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(bx + boxSize / 2, by);
+            ctx.lineTo(bx + boxSize / 2, by + boxSize);
+            ctx.moveTo(bx, by + boxSize / 2);
+            ctx.lineTo(bx + boxSize, by + boxSize / 2);
+            ctx.stroke();
+            ctx.restore();
+            bx += boxSize + boxGap;
+          });
+        }
+        ctx.textAlign = "left";
+        y += rowH;
+      }
+      y += 4 * MM;
+    }
+
+    if (data.questions.length > 0) {
+      ensureSpace(14 * MM);
+      ctx.fillStyle = "#1b438a";
+      ctx.font = `700 ${Math.round(11.5 * PT)}px ${FONT_UI}`;
+      ctx.fillText(`${data.words.length > 0 ? "二" : "一"}、综合积累与运用（共 ${data.questions.length} 题）`, padX, y);
+      y += 8 * MM;
+
+      const lineH = 5.6 * MM;
+      data.questions.forEach((q, idx) => {
+        const type = q.type || "choice";
+        const cleanStem = String(q.question || "").replace(/\*\*(.+?)\*\*/g, "$1");
+        let prefix = "";
+        if (type === "match") prefix = "【连线配对】";
+        else if (type === "order") prefix = "【句子排序】";
+        else if (type === "fill") prefix = "【选词填空】";
+        const titleText = `${idx + 1}. ${prefix}${cleanStem}${type === "order" ? `（在括号里填序号 1–${(q.items || []).length}）` : ""}`;
+
+        ctx.font = `${Math.round(10.5 * PT)}px ${FONT_UI}`;
+        const stemLines = wrapCanvasLines(ctx, titleText, contentW);
+        const subLines = [];
+        if (type === "match") {
+          const pairs = q.pairs || [];
+          const rightShuffled = pairs.map((p) => p.right).slice().reverse();
+          pairs.forEach((p, i) => {
+            subLines.push(`(${i + 1}) ${p.left}        ${String.fromCharCode(65 + i)}. ${rightShuffled[i] || ""}`);
+          });
+        } else if (type === "order") {
+          (q.items || []).slice().reverse().forEach((t) => subLines.push(`（　　）${t}`));
+        } else if (type === "fill") {
+          const pool = (q.pool || q.blanks || []).join("　　");
+          wrapCanvasLines(ctx, `备选词：${pool}`, contentW - 6 * MM).forEach((l) => subLines.push(l));
+        } else {
+          const optsText = (q.options || []).map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join("    ");
+          wrapCanvasLines(ctx, optsText, contentW - 6 * MM).forEach((l) => subLines.push(l));
+        }
+
+        const blockH = (stemLines.length + subLines.length) * lineH + 4.5 * MM;
+        ensureSpace(blockH);
+
+        ctx.fillStyle = "#111827";
+        ctx.font = `${Math.round(10.5 * PT)}px ${FONT_UI}`;
+        stemLines.forEach((l) => {
+          ctx.fillText(l, padX, y);
+          y += lineH;
+        });
+
+        ctx.fillStyle = "#475467";
+        ctx.font = `${Math.round(10 * PT)}px ${FONT_UI}`;
+        subLines.forEach((l) => {
+          ctx.fillText(l, padX + 5 * MM, y);
+          y += lineH;
+        });
+        y += 3.5 * MM;
+      });
+    }
+
+    if (showAnswers && (data.words.length > 0 || data.questions.length > 0)) {
+      startPage(false);
+      ctx.fillStyle = "#1b438a";
+      ctx.font = `700 ${Math.round(11.5 * PT)}px ${FONT_UI}`;
+      ctx.fillText("参考答案（家长核对用）", padX, y);
+      y += 8 * MM;
+
+      const ansLineH = 5.5 * MM;
+      ctx.fillStyle = "#111827";
+      ctx.font = `${Math.round(10 * PT)}px ${FONT_UI}`;
+      if (data.words.length > 0) {
+        const wAns = `看拼音写词语：${data.words.map((w, i) => `${i + 1}.${w.word}`).join("　")}`;
+        wrapCanvasLines(ctx, wAns, contentW).forEach((l) => {
+          ensureSpace(ansLineH);
+          ctx.fillText(l, padX, y);
+          y += ansLineH;
+        });
+        y += 3 * MM;
+      }
+
+      data.questions.forEach((q, i) => {
+        const ans = Engine ? Engine.formatCorrectAnswer(q) : ((q.options && q.options[q.answer]) || "");
+        wrapCanvasLines(ctx, `${i + 1}. ${ans}`, contentW).forEach((l) => {
+          ensureSpace(ansLineH);
+          ctx.fillText(l, padX, y);
+          y += ansLineH;
+        });
+      });
+    }
+
+    // 统一补绘页脚页码
+    const totalPages = canvases.length;
+    canvases.forEach((canvas, idx) => {
+      const pCtx = canvas.getContext("2d");
+      if (!pCtx) return;
+      pCtx.strokeStyle = "rgba(0,0,0,0.14)";
+      pCtx.lineWidth = 1;
+      pCtx.beginPath();
+      pCtx.moveTo(padX, H - padBottom - 4 * MM);
+      pCtx.lineTo(padX + contentW, H - padBottom - 4 * MM);
+      pCtx.stroke();
+      pCtx.fillStyle = "#667085";
+      pCtx.font = `${Math.round(8.2 * PT)}px ${FONT_UI}`;
+      pCtx.textBaseline = "top";
+      pCtx.textAlign = "left";
+      pCtx.fillText("北云学堂 · 语文组卷打印", padX, H - padBottom - 2 * MM);
+      pCtx.textAlign = "right";
+      pCtx.fillText(`第 ${idx + 1} 页 / 共 ${totalPages} 页`, padX + contentW, H - padBottom - 2 * MM);
+    });
+
+    return canvases;
+  }
+
   function renderPaperGenerator(container, ctx) {
     if (!container) return;
     const grade = Number(ctx && ctx.grade) || 0;
@@ -156,13 +414,27 @@ window.BeiyunP2Tools = (function () {
         </div>
 
         <div class="dict-start-bar">
-          <button type="button" class="btn-primary" id="paperPrintBtn">${PRINT_SVG} 立即打印 A4 试卷</button>
+          <div class="paper-action-group">
+            <button type="button" class="btn-quiet" id="paperExportBtn">${SHARE_SVG} 导出 / 隔空打印</button>
+            <button type="button" class="btn-primary" id="paperPrintBtn">${PRINT_SVG} 系统打印</button>
+            <button type="button" class="btn-quiet paper-help-btn" id="paperHelpBtn" aria-expanded="false" aria-controls="paperHelpPanel" aria-label="手机打印帮助" title="手机打印帮助">${HELP_SVG}</button>
+          </div>
           <button type="button" class="btn-quiet" id="paperRegenBtn">${REFRESH_SVG} 换一组新题</button>
           <label class="paper-toggle-label">
             <input type="checkbox" id="paperAnsToggle" ${paperState.showAnswers ? "checked" : ""} />
             <span>附带参考答案区</span>
           </label>
         </div>
+
+        <div class="paper-help-panel" id="paperHelpPanel" hidden>
+          ${PHONE_SVG}
+          <div>
+            <strong>手机打印小贴士</strong>
+            <span id="paperHelpText">连接与设备相同的 Wi-Fi；iPhone 可在 Safari 直接使用「系统打印 (AirPrint)」。微信或 App 内请选择「导出 / 隔空打印」，再在系统分享菜单中点“打印”。</span>
+          </div>
+        </div>
+
+        <div class="paper-print-notice" id="paperPrintNotice" role="status" aria-live="polite" hidden></div>
       </div>
 
       ${(paperState.kind === "mistakes" && data.questions.length === 0) ? `
@@ -247,9 +519,84 @@ window.BeiyunP2Tools = (function () {
       });
     }
 
+    const noticeEl = container.querySelector("#paperPrintNotice");
+    const setPaperNotice = (msg) => {
+      if (!noticeEl) return;
+      const text = String(msg || "");
+      noticeEl.textContent = text;
+      noticeEl.hidden = !text;
+    };
+
+    const helpBtn = container.querySelector("#paperHelpBtn");
+    const helpPanel = container.querySelector("#paperHelpPanel");
+    const helpText = container.querySelector("#paperHelpText");
+    if (helpText && window.BeiyunPrint && window.BeiyunPrint.MOBILE_PRINT_TIP) {
+      helpText.textContent = window.BeiyunPrint.MOBILE_PRINT_TIP;
+    }
+    if (helpBtn && helpPanel) {
+      helpBtn.addEventListener("click", () => {
+        const nextOpen = helpPanel.hidden;
+        helpPanel.hidden = !nextOpen;
+        helpBtn.setAttribute("aria-expanded", String(nextOpen));
+      });
+    }
+
+    const hasPrintableContent = !(paperState.kind === "mistakes" && data.questions.length === 0) &&
+      (data.words.length > 0 || data.questions.length > 0);
+    let cachedCanvases = null;
+    const getCanvases = () => {
+      if (!hasPrintableContent) return [];
+      if (!cachedCanvases) {
+        cachedCanvases = renderExamToCanvases(data, gradeLabel, child.name, paperState.showAnswers, Engine);
+      }
+      return cachedCanvases;
+    };
+
+    const buildPaperPrintOpts = () => {
+      const canvases = getCanvases();
+      const sheetEl = container.querySelector("#printableExamSheet");
+      return {
+        title: `${gradeLabel}${data.title}`,
+        pageCount: hasPrintableContent ? Math.max(1, canvases.length) : 0,
+        renderCanvas: (idx) => getCanvases()[idx] || null,
+        buildStandaloneHtml: () => {
+          if (!window.BeiyunPrint || !sheetEl) return "";
+          let cssText = "";
+          try {
+            cssText = Array.from(document.styleSheets)
+              .map((sheet) => Array.from(sheet.cssRules || []).map((r) => r.cssText).join("\n"))
+              .join("\n");
+          } catch (_) {}
+          return window.BeiyunPrint.buildStandaloneHtml({
+            title: `${gradeLabel}${data.title}`,
+            pagesHtml: `<div class="a4-paper-sheet" style="width:210mm;min-height:297mm;background:#fff;padding:12mm 14mm;border-radius:0;">${sheetEl.innerHTML}</div>`,
+            cssText
+          });
+        },
+        onNotice: setPaperNotice
+      };
+    };
+
     const printBtn = container.querySelector("#paperPrintBtn");
     if (printBtn) {
-      printBtn.addEventListener("click", () => window.print());
+      printBtn.disabled = !hasPrintableContent;
+      printBtn.addEventListener("click", () => {
+        if (window.BeiyunPrint) {
+          window.BeiyunPrint.systemPrint(buildPaperPrintOpts());
+        } else {
+          window.print();
+        }
+      });
+    }
+
+    const exportBtn = container.querySelector("#paperExportBtn");
+    if (exportBtn) {
+      exportBtn.disabled = !hasPrintableContent;
+      exportBtn.addEventListener("click", () => {
+        if (window.BeiyunPrint) {
+          window.BeiyunPrint.exportOrSharePrint(buildPaperPrintOpts());
+        }
+      });
     }
   }
 

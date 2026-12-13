@@ -1218,6 +1218,73 @@
   flex-wrap: wrap;
 }
 
+.paper-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.paper-help-btn {
+  width: 38px;
+  min-width: 38px;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.paper-help-panel {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--pine-soft);
+  border: 1px solid var(--rule);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.paper-help-panel[hidden] {
+  display: none;
+}
+
+.paper-help-panel > svg {
+  flex-shrink: 0;
+  color: var(--pine);
+  margin-top: 2px;
+}
+
+.paper-help-panel strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.paper-help-panel span {
+  color: var(--ink-2);
+}
+
+.paper-print-notice {
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--surface-warm);
+  border: 1px solid var(--rule);
+  color: var(--pine);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.paper-print-notice[hidden] {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .section-head > div,
   .section-head .segmented-bar {
@@ -1255,9 +1322,50 @@
   .a4-paper-sheet {
     padding: 18px 14px;
   }
+
+  .paper-action-group {
+    width: 100%;
+  }
+
+  .paper-action-group #paperExportBtn,
+  .paper-action-group #paperPrintBtn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+  }
+
+  .paper-help-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  :root,
+  :root[data-theme="warm"],
+  :root[data-theme="dark"] {
+    --canvas: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-warm: #FFFFFF;
+    --ink: #111111;
+    --ink-2: #333333;
+    --ink-3: #555555;
+    --rule: #CCCCCC;
+    --rule-strong: #666666;
+    --pine: #1B438A;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   body {
     background: #FFFFFF !important;
     color: #111111 !important;
@@ -1269,6 +1377,7 @@
   .subpage-bar,
   .no-print,
   .toast,
+  .modal-backdrop,
   .focus-exit-btn {
     display: none !important;
   }
@@ -1282,15 +1391,25 @@
   .a4-paper-sheet {
     border: none !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    padding: 12mm 14mm !important;
     background: #FFFFFF !important;
     color: #111111 !important;
+  }
+
+  .paper-header {
+    border-bottom-color: #1B438A !important;
+  }
+
+  .paper-tianzige {
+    border-color: #333333 !important;
   }
 
   .paper-section h3,
   .paper-student-bar,
   .paper-opts,
   .paper-word-py,
+  .paper-order-lines,
+  .paper-pool-line,
   .paper-answer-key {
     color: #111111 !important;
   }

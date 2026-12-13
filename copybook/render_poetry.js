@@ -97,7 +97,7 @@
 
   function renderPages({ catalog, selectedId, poetryStyle, buildA4Page }) {
     const item = catalog.find((it) => it.id === selectedId) || catalog[0];
-    if (!item) return { summary: "暂无古诗文", html: "" };
+    if (!item) return { summary: "暂无古诗文", html: "", pages: [], item: null, title: "", subtitle: "" };
 
     const cells = buildCells(item, poetryStyle);
     const perPage = 168;
@@ -105,6 +105,8 @@
     for (let i = 0; i < cells.length; i += perPage) pages.push(cells.slice(i, i + perPage));
 
     const modeMap = { trace: "整篇描红临摹", cloze: "首字挖空默写", blank: "全空白默写卷" };
+    const sheetTitle = `${gradeLabel(item.grade)}古诗文硬笔${poetryStyle === "trace" ? "临摹" : "默写"}纸`;
+    const subtitle = modeMap[poetryStyle];
     const html = pages.map((pageCells, idx) => {
       const headHtml = idx === 0
         ? `<div class="calligraphy-head"><h3 class="calligraphy-title">${escapeHtml(item.title)}</h3><p class="calligraphy-author">${escapeHtml(item.author)}</p></div>`
@@ -115,8 +117,8 @@
         </div>
       `;
       return buildA4Page({
-        title: `${gradeLabel(item.grade)}古诗文硬笔${poetryStyle === "trace" ? "临摹" : "默写"}纸`,
-        subtitle: modeMap[poetryStyle],
+        title: sheetTitle,
+        subtitle,
         bodyHtml: headHtml + gridHtml,
         footerLeft: "字距均匀 · 行气贯通 · 标点占格 · 卷面整洁",
         pageIndex: idx,
@@ -125,8 +127,12 @@
     }).join("");
 
     return {
-      summary: `《${item.title}》 · 共 ${pages.length} 页 A4`,
-      html
+      summary: `《${item.title}》· ${pages.length}页`,
+      html,
+      pages,
+      item,
+      title: sheetTitle,
+      subtitle
     };
   }
 

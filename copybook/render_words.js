@@ -73,7 +73,9 @@
     if (!items.length) {
       return {
         summary: "请选择词语分组或输入自定义听写词",
-        html: `<div class="empty-state"><h3>还没有选中词语</h3><p>请在左侧勾选本年级「双字词 / 四字成语」分组，或在下方输入自定义听写词。</p></div>`
+        html: `<div class="empty-state"><h3>还没有选中词语</h3><p>请在左侧勾选本年级「双字词 / 四字成语」分组，或在下方输入自定义听写词。</p></div>`,
+        pages: [],
+        meta
       };
     }
 
@@ -117,8 +119,10 @@
     }).join("");
 
     return {
-      summary: `已选 ${items.length} 组词 · 共 ${pages.length} 页 A4`,
-      html
+      summary: `${items.length}词 · ${pages.length}页`,
+      html,
+      pages,
+      meta
     };
   }
 
