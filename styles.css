@@ -951,18 +951,34 @@ h3 {
   color: rgba(232, 201, 130, 0.9);
 }
 
-/* 首页双栏 Bento 工作台 */
+/* 首页双栏 Bento 工作台（2×2 等高对齐） */
 .bento-grid {
   display: grid;
   grid-template-columns: 1.38fr 1fr;
   gap: 22px;
-  align-items: start;
+  align-items: stretch;
 }
 
-.bento-col {
+.bento-grid > .card-surface {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+}
+
+.bento-grid .task-list {
+  margin-bottom: 14px;
+}
+
+.bento-grid .streak-week-strip {
+  margin-top: auto;
+}
+
+.bento-grid .focus-list {
+  margin-bottom: 16px;
+}
+
+.bento-grid .parent-callout {
+  margin-top: auto;
 }
 
 .card-head {
@@ -1423,7 +1439,9 @@ body.focus-mode .essay-sheet {
 .quick-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
   gap: 12px;
+  flex: 1;
 }
 
 .quick-tile {
@@ -1434,7 +1452,9 @@ body.focus-mode .essay-sheet {
   background: var(--surface-warm);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 10px;
+  min-width: 0;
   transition: transform 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 

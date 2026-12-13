@@ -867,155 +867,151 @@
         </div>
       </section>
 
-      <!-- 双栏 Bento 实用工作台 -->
+      <!-- 双栏 Bento 实用工作台（2×2 等高对齐） -->
       <div class="bento-grid">
-        <div class="bento-col">
-          <!-- 今日 3 步轻任务（每步可直接跳去练） -->
-          <section class="card-surface">
-            <div class="card-head">
-              <h2>今日轻学习任务</h2>
-              <span class="meta-line ${doneCount === tasks.length ? "task-done-pill" : ""}">
-                ${doneCount === tasks.length ? "今日已全部完成" : `已完成 ${doneCount} / ${tasks.length}`}
-              </span>
-            </div>
-            ${UI.progressBar({ done: doneCount, total: tasks.length, label: "今日学习任务完成进度" })}
-            <div class="task-list">
-              ${tasks.map((t, idx) => {
-                const tKey = `${todayKey}_${gNum}_${idx}`;
-                const isDone = Boolean(child.checkedTasks[tKey]);
-                return `
-                  <div class="task-item ${isDone ? "done" : ""}">
-                    <input type="checkbox" class="task-checkbox" data-tkey="${tKey}" ${isDone ? "checked" : ""} aria-label="标记完成" />
-                    <div class="task-info">
-                      <div class="task-time-label">${t.time}</div>
-                      <div class="task-desc">${t.task}</div>
-                    </div>
-                    <button type="button" class="task-go-btn" data-go-view="${t.goView}" data-go-sub="${t.goSub}">${t.goText}</button>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-            ${(() => {
-              const days = [];
-              const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
-              const datesSet = new Set(child.checkinDates || (child.lastCheckinDate ? [child.lastCheckinDate] : []));
-              for (let offset = 6; offset >= 0; offset--) {
-                const d = new Date();
-                d.setDate(d.getDate() - offset);
-                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-                days.push({
-                  key,
-                  label: offset === 0 ? "今" : weekLabels[d.getDay()],
-                  checked: datesSet.has(key),
-                  isToday: offset === 0
-                });
-              }
+        <!-- Row 1 Left：今日 3 步轻任务（每步可直接跳去练） -->
+        <section class="card-surface">
+          <div class="card-head">
+            <h2>今日轻学习任务</h2>
+            <span class="meta-line ${doneCount === tasks.length ? "task-done-pill" : ""}">
+              ${doneCount === tasks.length ? "今日已全部完成" : `已完成 ${doneCount} / ${tasks.length}`}
+            </span>
+          </div>
+          ${UI.progressBar({ done: doneCount, total: tasks.length, label: "今日学习任务完成进度" })}
+          <div class="task-list">
+            ${tasks.map((t, idx) => {
+              const tKey = `${todayKey}_${gNum}_${idx}`;
+              const isDone = Boolean(child.checkedTasks[tKey]);
               return `
-                <div class="streak-week-strip" aria-label="近 7 天打卡记录">
-                  <span class="streak-week-label">近 7 天星轨</span>
-                  <div class="streak-dots">
-                    ${days.map((day) => `
-                      <div class="streak-day ${day.checked ? "checked" : ""} ${day.isToday ? "today" : ""}" title="${day.key}${day.checked ? " 已打卡" : ""}">
-                        <span class="streak-dot">${day.checked ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ""}</span>
-                        <span class="streak-day-name">${day.label}</span>
-                      </div>
-                    `).join("")}
+                <div class="task-item ${isDone ? "done" : ""}">
+                  <input type="checkbox" class="task-checkbox" data-tkey="${tKey}" ${isDone ? "checked" : ""} aria-label="标记完成" />
+                  <div class="task-info">
+                    <div class="task-time-label">${t.time}</div>
+                    <div class="task-desc">${t.task}</div>
                   </div>
+                  <button type="button" class="task-go-btn" data-go-view="${t.goView}" data-go-sub="${t.goSub}">${t.goText}</button>
                 </div>
               `;
-            })()}
-          </section>
-
-          <!-- 首页即时「今日一题」 -->
-          <section class="card-surface">
-            <div class="card-head">
-              <h2>今日一题 · 即时热身</h2>
-              <button type="button" class="btn-quiet" style="padding:5px 11px;font-size:12.5px;" id="nextMiniQuizBtn">换一题</button>
-            </div>
-            <div class="meta-line" style="margin-bottom:8px;">${miniQ.grade}年级 · ${miniQ.category}</div>
-            <p class="mini-quiz-q">${formatRichText(miniQ.question)}</p>
-            <div class="mini-quiz-opts">
-              ${miniQ.options.map((opt, idx) => {
-                let cls = "mini-opt";
-                if (miniAnswered) {
-                  if (idx === miniQ.answer) cls += " correct";
-                  else if (idx === miniQuizState.selected) cls += " wrong";
-                }
-                return `<button type="button" class="${cls}" data-mini-opt="${idx}" ${miniAnswered ? "disabled" : ""}>${String.fromCharCode(65 + idx)}. ${opt}</button>`;
-              }).join("")}
-            </div>
-            ${miniAnswered ? `
-              <div class="mini-explain">
-                <strong style="color:${miniQuizState.selected === miniQ.answer ? "var(--pine)" : "var(--red-pen)"};">
-                  ${miniQuizState.selected === miniQ.answer ? "答对了！" : "答错啦，已收入本孩错题本："}
-                </strong>
-                ${miniQ.explanation}
+            }).join("")}
+          </div>
+          ${(() => {
+            const days = [];
+            const weekLabels = ["日", "一", "二", "三", "四", "五", "六"];
+            const datesSet = new Set(child.checkinDates || (child.lastCheckinDate ? [child.lastCheckinDate] : []));
+            for (let offset = 6; offset >= 0; offset--) {
+              const d = new Date();
+              d.setDate(d.getDate() - offset);
+              const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+              days.push({
+                key,
+                label: offset === 0 ? "今" : weekLabels[d.getDay()],
+                checked: datesSet.has(key),
+                isToday: offset === 0
+              });
+            }
+            return `
+              <div class="streak-week-strip" aria-label="近 7 天打卡记录">
+                <span class="streak-week-label">近 7 天星轨</span>
+                <div class="streak-dots">
+                  ${days.map((day) => `
+                    <div class="streak-day ${day.checked ? "checked" : ""} ${day.isToday ? "today" : ""}" title="${day.key}${day.checked ? " 已打卡" : ""}">
+                      <span class="streak-dot">${day.checked ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>` : ""}</span>
+                      <span class="streak-day-name">${day.label}</span>
+                    </div>
+                  `).join("")}
+                </div>
               </div>
-            ` : ""}
-          </section>
-        </div>
+            `;
+          })()}
+        </section>
 
-        <div class="bento-col">
-          <!-- 核心学习入口磁贴 -->
-          <section class="card-surface">
-            <div class="card-head">
-              <h2>快速直达</h2>
-              <span class="meta-line">错题本待清零 ${child.mistakes.length} 题</span>
+        <!-- Row 1 Right：核心学习入口磁贴 -->
+        <section class="card-surface">
+          <div class="card-head">
+            <h2>快速直达</h2>
+            <span class="meta-line">错题本待清零 ${child.mistakes.length} 题</span>
+          </div>
+          <div class="quick-tiles">
+            <button type="button" class="quick-tile" data-go-view="foundations" data-go-sub="words">
+              <div class="tile-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+              </div>
+              <div>
+                <strong>基础知识与古诗</strong>
+                <span>田字格多音字、修辞病句与语音背诗</span>
+              </div>
+            </button>
+
+            <button type="button" class="quick-tile" data-go-view="reading" data-go-sub="passages">
+              <div class="tile-icon red">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"></path></svg>
+              </div>
+              <div>
+                <strong>阅读理解提分舱</strong>
+                <span>10 大答题公式与红笔线索高亮</span>
+              </div>
+            </button>
+
+            <button type="button" class="quick-tile" data-go-view="writing" data-go-sub="essays">
+              <div class="tile-icon gold">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+              </div>
+              <div>
+                <strong>作文与看图写话</strong>
+                <span>稿纸朱批范文、好词好句与提纲</span>
+              </div>
+            </button>
+
+            <button type="button" class="quick-tile" data-go-view="copybook">
+              <div class="tile-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"></rect><line x1="12" y1="3" x2="12" y2="21"></line><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+              </div>
+              <div>
+                <strong>北云同步习字帖</strong>
+                <span>1–6 年级分单元描红、词语默写与古诗临摹</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Row 2 Left：首页即时「今日一题」 -->
+        <section class="card-surface">
+          <div class="card-head">
+            <h2>今日一题 · 即时热身</h2>
+            <button type="button" class="btn-quiet" style="padding:5px 11px;font-size:12.5px;" id="nextMiniQuizBtn">换一题</button>
+          </div>
+          <div class="meta-line" style="margin-bottom:8px;">${miniQ.grade}年级 · ${miniQ.category}</div>
+          <p class="mini-quiz-q">${formatRichText(miniQ.question)}</p>
+          <div class="mini-quiz-opts">
+            ${miniQ.options.map((opt, idx) => {
+              let cls = "mini-opt";
+              if (miniAnswered) {
+                if (idx === miniQ.answer) cls += " correct";
+                else if (idx === miniQuizState.selected) cls += " wrong";
+              }
+              return `<button type="button" class="${cls}" data-mini-opt="${idx}" ${miniAnswered ? "disabled" : ""}>${String.fromCharCode(65 + idx)}. ${opt}</button>`;
+            }).join("")}
+          </div>
+          ${miniAnswered ? `
+            <div class="mini-explain">
+              <strong style="color:${miniQuizState.selected === miniQ.answer ? "var(--pine)" : "var(--red-pen)"};">
+                ${miniQuizState.selected === miniQ.answer ? "答对了！" : "答错啦，已收入本孩错题本："}
+              </strong>
+              ${miniQ.explanation}
             </div>
-            <div class="quick-tiles">
-              <button type="button" class="quick-tile" data-go-view="foundations" data-go-sub="words">
-                <div class="tile-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                </div>
-                <div>
-                  <strong>基础知识与古诗</strong>
-                  <span>田字格多音字、修辞病句与语音背诗</span>
-                </div>
-              </button>
+          ` : ""}
+        </section>
 
-              <button type="button" class="quick-tile" data-go-view="reading" data-go-sub="passages">
-                <div class="tile-icon red">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"></path></svg>
-                </div>
-                <div>
-                  <strong>阅读理解提分舱</strong>
-                  <span>10 大答题公式与红笔线索高亮</span>
-                </div>
-              </button>
-
-              <button type="button" class="quick-tile" data-go-view="writing" data-go-sub="essays">
-                <div class="tile-icon gold">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>
-                </div>
-                <div>
-                  <strong>作文与看图写话</strong>
-                  <span>稿纸朱批范文、好词好句与提纲</span>
-                </div>
-              </button>
-
-              <button type="button" class="quick-tile" data-go-view="copybook">
-                <div class="tile-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"></rect><line x1="12" y1="3" x2="12" y2="21"></line><line x1="3" y1="12" x2="21" y2="12"></line></svg>
-                </div>
-                <div>
-                  <strong>北云同步习字帖</strong>
-                  <span>1–6 年级分单元描红、词语默写与古诗临摹</span>
-                </div>
-              </button>
-            </div>
-          </section>
-
-          <!-- 本年级提分要点与家长心法 -->
-          <section class="card-surface">
-            <h2>${g ? `${g.name}核心能力清单` : "小学三阶段提分重点"}</h2>
-            <ul class="focus-list">
-              ${focusItems.map((item) => `<li>${item}</li>`).join("")}
-            </ul>
-            <div class="parent-callout">
-              <strong>家长陪伴心法：</strong>${parentTip}
-            </div>
-          </section>
-        </div>
+        <!-- Row 2 Right：本年级提分要点与家长心法 -->
+        <section class="card-surface">
+          <h2>${g ? `${g.name}核心能力清单` : "小学三阶段提分重点"}</h2>
+          <ul class="focus-list">
+            ${focusItems.map((item) => `<li>${item}</li>`).join("")}
+          </ul>
+          <div class="parent-callout">
+            <strong>家长陪伴心法：</strong>${parentTip}
+          </div>
+        </section>
       </div>
     `;
 
