@@ -1,0 +1,46 @@
+name: Refresh learning pages and sitemap
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'study-src/**'
+      - '.github/workflows/study-pages.yml'
+      - 'learn/**'
+      - 'sitemap.xml'
+      - 'data/poems.js'
+      - 'data/pinyin.js'
+      - 'copybook/data_words.js'
+permissions:
+  contents: write
+concurrency:
+  group: study-pages
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            study-src
+            learn
+            sitemap.xml
+            data/poems.js
+            data/pinyin.js
+            copybook/data_words.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node study-src/build.mjs
+      - name: Commit generated changes only
+        run: |
+          git add -- learn sitemap.xml
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh study pages and sitemap'
+          git push origin HEAD:main
