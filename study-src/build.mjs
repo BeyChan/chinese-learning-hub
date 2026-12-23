@@ -20,7 +20,7 @@ const groups=[...new Set(pages.map(p=>p.group))];
 const link=p=>`<a href="/learn/${p.slug}/">${esc(p.title)}</a>`;
 const cards=list=>`<div class="cards">${list.map(link).join('')}</div>`;
 const index={
-  slug:'',title:subject+'学习目录',desc:groups.join('、')+'。打开专题即可学习、练习和核对答案，无需建档。',
+  slug:'',title:'北云'+subject+'学习目录',desc:'北云'+subject+'（北云学堂'+subject+'）公开专题目录：'+groups.join('、')+'。打开专题即可学习、练习和核对答案，无需建档。',
   body:groups.map(group=>`<section><h2>${group}</h2>${cards(pages.filter(p=>p.group===group))}</section>`).join('')
 };
 const files=new Map(), titles=new Set(), descriptions=new Set();
@@ -48,7 +48,7 @@ for(const p of [index,...pages]){
 <main><header><small>${group||'自主学习'}</small><h1>${esc(title)}</h1><p>${esc(desc)}</p></header>
 ${body}
 ${related.length?'<aside><h2>接着学</h2>'+cards(related)+'</aside>':''}
-</main><footer><button type="button" data-metrics style="font:inherit;font-size:13px;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:10px">统计设置</button><a href="/learn/">浏览全部专题</a><a href="/">进入${subject}学习应用 →</a><a href="https://beycloud.top/">北云学堂官网</a><a href="https://english.beycloud.top/">北云学堂英语</a></footer></body></html>
+</main><footer><button type="button" data-metrics style="font:inherit;font-size:13px;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:10px">统计设置</button><a href="/learn/">浏览全部专题</a><a href="/">进入北云${subject}应用 →</a><a href="https://beycloud.top/">北云学堂官网</a><a href="https://english.beycloud.top/">北云学堂英语</a></footer></body></html>
 `);
 }
 for(const [path,html] of files){

@@ -783,7 +783,7 @@ h3 {
   background-color: var(--pine);
   background-image:
     linear-gradient(96deg, #163775 0%, rgba(27, 67, 138, 0.92) 44%, rgba(37, 99, 235, 0.36) 76%, rgba(37, 99, 235, 0.16) 100%),
-    url("./assets/hero-banner.jpg?v=2");
+    url("./assets/hero-banner.jpg?v=3");
   background-size: cover;
   background-position: right center;
   color: #FFFFFF;
@@ -1609,7 +1609,7 @@ body.focus-mode .essay-sheet {
   background-color: var(--surface-warm);
   background-image:
     linear-gradient(90deg, rgba(248, 250, 253, 0.95) 0%, rgba(248, 250, 253, 0.72) 55%, rgba(248, 250, 253, 0.15) 100%),
-    url("./assets/poem-banner.jpg?v=2");
+    url("./assets/poem-banner.jpg?v=3");
   background-size: cover;
   background-position: center right;
   border: 1px solid var(--rule);
@@ -1626,7 +1626,7 @@ body.focus-mode .essay-sheet {
 [data-theme="dark"] .poem-hero-strip {
   background-image:
     linear-gradient(100deg, rgba(19, 28, 46, 0.94) 0%, rgba(19, 28, 46, 0.86) 62%, rgba(19, 28, 46, 0.72) 100%),
-    url("./assets/poem-banner.jpg?v=2");
+    url("./assets/poem-banner.jpg?v=3");
 }
 
 .poem-sheets {

@@ -1,0 +1,82 @@
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/copybook/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/copybook/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/learn/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/learn/study.css
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+/learn/study.js
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/manifest.json
+  Cache-Control: public, max-age=3600
+
+/metrics.js
+  Cache-Control: public, max-age=3600
+
+/styles.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/styles_practice_ext.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/app.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/icon.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/components/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/shared/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/styles.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/app.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/data.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/data_grades.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/data_words.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/data_words_more.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/render_words.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/render_poetry.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/copybook/canvas_pdf.js
+  Cache-Control: public, max-age=31536000, immutable
