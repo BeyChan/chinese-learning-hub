@@ -37,17 +37,18 @@ for(const p of [index,...pages]){
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}｜北云学堂 · ${subject}</title>
+<title>${esc(title)}｜北云学堂${subject}</title>
 <meta name="description" content="${esc(desc)}">
+<meta property="og:site_name" content="北云学堂${subject}">
 <link rel="canonical" href="${origin+path}">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/learn/study.css">
 <script defer src="/learn/study.js"></script><script defer src="/metrics.js?v=1"></script></head>
-<body class="${site}"><nav><a href="/">北云学堂 · ${subject}</a><a href="/learn/">学习目录</a></nav>
+<body class="${site}"><nav><a href="/">北云学堂${subject}</a><a href="/learn/">学习目录</a></nav>
 <main><header><small>${group||'自主学习'}</small><h1>${esc(title)}</h1><p>${esc(desc)}</p></header>
 ${body}
 ${related.length?'<aside><h2>接着学</h2>'+cards(related)+'</aside>':''}
-</main><footer><button type="button" data-metrics style="font:inherit;font-size:13px;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:10px">统计设置</button><a href="/learn/">浏览全部专题</a><a href="/">进入${subject}学习应用 →</a></footer></body></html>
+</main><footer><button type="button" data-metrics style="font:inherit;font-size:13px;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:10px">统计设置</button><a href="/learn/">浏览全部专题</a><a href="/">进入${subject}学习应用 →</a><a href="https://beycloud.top/">北云学堂官网</a><a href="https://english.beycloud.top/">北云学堂英语</a></footer></body></html>
 `);
 }
 for(const [path,html] of files){
